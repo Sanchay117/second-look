@@ -140,4 +140,4 @@ The broad list, by wallet, largest first:
 
 ## The deployed contract's own answers
 
-Checked on a local fork only (chain 440050): 61,411 of 61,411 agree. Re-run `pnpm --filter proof onchain` against Aevum once the contract is live there.
+Every distinct paired attempt and every flagged control was put to `isLookAlike` on the SecondLook contract 0x07c82FE25595f6793Af5e4145f060b7AeAa06b38 on Aevum testnet (chain 44005, block 4,707,288) with `eth_call`. It agreed with this script on **61,411 of 61,411**.

@@ -9,7 +9,7 @@ import { Rosette } from "@/components/Rosette";
 import { Stamp } from "@/components/Stamp";
 import { TxLink } from "@/components/TxLink";
 import { readAgent, readBook, readWallet, type AgentTerms, type Book, type Wallet } from "@/lib/book";
-import { AMOUNTS, tusd8Units } from "@/lib/amounts";
+import { AMOUNTS, GAS, tusd8Units } from "@/lib/amounts";
 import { api, browserClient, forgetBurner, loadBurner, readHistory, rememberSince, sendCall, type Burner, type Line } from "@/lib/demo";
 import { addressUrl } from "@/lib/env";
 import { explain, refusalOf } from "@/lib/errors";
@@ -162,7 +162,7 @@ export function TryDesk({ book: BOOK, kemi: KEMI }: { book: Address; kemi: Addre
   const paidKemi = history.some((l) => same(l.from, owner) && same(l.to, KEMI) && l.value > 0n);
   const poisoned = history.some((l) => same(l.from, owner) && same(l.to, LOOK) && l.value === 0n);
   // Same line as the drip's MIN_GAS: below it, the funding step opens again.
-  const funded = Boolean(wallet && wallet.native >= parseEther("0.01") && (wallet.tusd8 > 0n || kemiEntry));
+  const funded = Boolean(wallet && wallet.native >= parseEther(GAS.dripBelow) && (wallet.tusd8 > 0n || kemiEntry));
   const granted = Boolean(terms?.granted && !terms.revoked && terms.expiresAt > now);
   const revoked = Boolean(terms?.revoked);
   const sawRefusal = outcomes.lookalike?.status === "refused";

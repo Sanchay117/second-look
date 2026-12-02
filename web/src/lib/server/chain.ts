@@ -14,6 +14,7 @@ import {
 } from "viem";
 import { nonceManager, privateKeyToAccount } from "viem/accounts";
 import { erc20Abi, isAnvilAccount, TUSD8_ADDRESS } from "@aevum-kit/aevum";
+import { GAS } from "@/lib/amounts";
 import { chain, isLocal } from "@/lib/env";
 import { isRevert } from "@/lib/errors";
 
@@ -124,8 +125,8 @@ export async function sendValue(account: PrivateKeyAccount, to: Address, value: 
 
 export const tusd8Of = (a: Address) => publicClient.readContract({ address: TUSD8_ADDRESS, abi: erc20Abi, functionName: "balanceOf", args: [a] });
 
-const MIN_ACTOR_GAS = parseEther("0.005");
-const ACTOR_TOP_UP = parseEther("0.02");
+const MIN_ACTOR_GAS = parseEther(GAS.actorBelow);
+const ACTOR_TOP_UP = parseEther(GAS.actorTopUp);
 
 /** Kemi and the poisoner send their own transactions; the relayer keeps them in gas. */
 export async function ensureGas(actor: PrivateKeyAccount): Promise<void> {

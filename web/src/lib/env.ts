@@ -14,12 +14,25 @@ export const NETWORK: NetworkKey = process.env.NEXT_PUBLIC_NETWORK === "fork" ? 
 export const chain: Chain = NETWORK === "fork" ? aevumFork : aevumTestnet;
 export const isLocal = NETWORK === "fork";
 
+/**
+ * The live deployment on Aevum testnet (commit 3c451d1, tx 0xbc8e9884…0b06da). Public facts, so they are
+ * the defaults; the env vars only override them, for example after a redeploy.
+ */
+const AEVUM = {
+  book: "0x07c82FE25595f6793Af5e4145f060b7AeAa06b38",
+  deployBlock: "4707264",
+  kemi: "0xE4bdd5349cc07b8d464b99C141ffA1A9f992B722",
+} as const;
+
 export const BOOK: Address | undefined =
-  NETWORK === "fork" ? address(process.env.NEXT_PUBLIC_SECOND_LOOK_FORK) : address(process.env.NEXT_PUBLIC_SECOND_LOOK_AEVUM);
-export const DEPLOY_BLOCK: bigint | undefined = NETWORK === "fork" ? undefined : block(process.env.NEXT_PUBLIC_DEPLOY_BLOCK_AEVUM);
+  NETWORK === "fork"
+    ? address(process.env.NEXT_PUBLIC_SECOND_LOOK_FORK)
+    : address(process.env.NEXT_PUBLIC_SECOND_LOOK_AEVUM || AEVUM.book);
+export const DEPLOY_BLOCK: bigint | undefined =
+  NETWORK === "fork" ? undefined : block(process.env.NEXT_PUBLIC_DEPLOY_BLOCK_AEVUM || AEVUM.deployBlock);
 
 /** Kemi: the sample payee in the demo. A test address we hold the key for, labelled as a sample on screen. */
-export const KEMI: Address | undefined = address(process.env.NEXT_PUBLIC_KEMI);
+export const KEMI: Address | undefined = address(process.env.NEXT_PUBLIC_KEMI || (NETWORK === "fork" ? undefined : AEVUM.kemi));
 
 export const repoUrl = (process.env.NEXT_PUBLIC_REPO_URL?.trim() || "https://github.com/Sanchay117/second-look").replace(/\.git$|\/+$/g, "");
 

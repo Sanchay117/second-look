@@ -2,7 +2,7 @@
 
 A payee book on QDay's Aevum testnet that refuses look-alike addresses, for people and their AI agents.
 
-**[Try it, no wallet needed](‹LIVE›/try)** · [The evidence](‹LIVE›/proof) · [Video](‹VIDEO›) · [Contract on Aevum](https://explorer-test.qday.info/address/‹CONTRACT›)
+**[Try it, no wallet needed](https://second-look-ashen.vercel.app/try)** · [The evidence](https://second-look-ashen.vercel.app/proof) · [Video](‹VIDEO›) · [Contract on Aevum](https://explorer-test.qday.info/address/0x07c82FE25595f6793Af5e4145f060b7AeAa06b38)
 
 **The problem.** If you pay people in USDT or USDC, you probably copy their address from your last payment. Scammers count on it. Minutes after you pay Kemi, a transfer you never made shows up in your history, to an address that starts and ends like hers: `0xE4bd…B722`. Next month you copy the wrong line. Researchers counted about 270 million of these planted transfers against about 17 million victims on Ethereum and BSC, and at least $83.8 million lost, from July 2022 to June 2024 ([Tsuchiya, Dong, Soska and Christin, USENIX Security 2025](https://www.usenix.org/conference/usenixsecurity25/presentation/tsuchiya)).
 
@@ -15,7 +15,7 @@ A payee book on QDay's Aevum testnet that refuses look-alike addresses, for peop
 
 **Why it's built on Aevum.** The check runs inside the same contract call that moves tUSD8, so no app, agent or injected prompt can skip it. Agent keys, caps, expiry and revocation live in the contract, as QDay's starter kit advises while smart accounts and ERC-8004 aren't open for this challenge. tUSD8's EIP-3009 lets a relayer submit a payment it can't redirect. And tUSD8, like USDT and USDC, lets anyone move zero tokens out of any wallet, so the demo plants a real look-alike in a real history.
 
-**Proof.** Before writing the demo, we committed the rule and the answers we expected, then measured one day of real poisoning on Ethereum mainnet (25 Nov 2026). Seventeen addresses planted 59,272 look-alikes of payees that 36,976 wallets had just paid, a median of 13 minutes after the real payment. Nearly all copy four characters at each end; the rule refuses from three, and the contract's own `isLookAlike` agrees with the analysis on all 61,411 distinct pairs (run on a fork of Aevum testnet). Among 522,804 pairs of ordinary payments, it flagged 72, and 68 of those came from three wallets paying runs of look-alikes. Not everything matched what we expected; [the evidence page](‹LIVE›/proof) says where. In the demo, every step is an Aevum testnet transaction with an explorer link.
+**Proof.** Before writing the demo, we committed the rule and the answers we expected, then measured one day of real poisoning on Ethereum mainnet (25 Nov 2026). Seventeen addresses planted 59,272 look-alikes of payees that 36,976 wallets had just paid, a median of 13 minutes after the real payment. Nearly all copy four characters at each end; the rule refuses from three, and the contract's own `isLookAlike` agrees with the analysis on all 61,411 distinct pairs, called on the live contract on Aevum testnet. Among 522,804 pairs of ordinary payments, it flagged 72, and 68 of those came from three wallets paying runs of look-alikes. Not everything matched what we expected; [the evidence page](https://second-look-ashen.vercel.app/proof) says where. In the demo, every step is an Aevum testnet transaction with an explorer link.
 
 ---
 
@@ -36,11 +36,11 @@ A payee book on QDay's Aevum testnet that refuses look-alike addresses, for peop
 
 ## Try it in three minutes
 
-Open [/try](‹LIVE›/try). No wallet, no sign-up: the page makes a demo key in your browser and funds it with test tokens. Kemi is a sample payee, not a real person. Every step below is an Aevum testnet transaction with an explorer link.
+Open [/try](https://second-look-ashen.vercel.app/try). No wallet, no sign-up: the page makes a demo key in your browser and funds it with test tokens. Kemi is a sample payee, not a real person. Every step below is an Aevum testnet transaction with an explorer link.
 
 | Step | What you do | What happens on chain |
 |---|---|---|
-| Setup | Fund your test wallet | The server sends 0.02 tQDAY for gas and 0.30 tUSD8 |
+| Setup | Fund your test wallet | The server sends 0.003 tQDAY for gas (a full run uses under 0.001) and 0.30 tUSD8 |
 | I | Save Kemi by name | `addPayee("Kemi", 0xE4bd…B722)`, payable after a one-day cool-off |
 | II | Kemi confirms it's her | Kemi's own key calls `confirm`, so she can be paid now |
 | III | Pay Kemi 0.10 tUSD8 | `approve`, then `pay(id, 0.10, "November invoice")` |
@@ -189,7 +189,7 @@ Where it differs from what we expected:
 - **Answer 1.** The paired attempts split in two: 58,568 copy four or more characters at both ends, 25,139 copy nothing at one end, and only 874 fall in between. The rule's line at three sits in that gap. Of the 25,309 it allows, 25,199 share no more with the paired payee than chance, and 24,855 come from the same four senders as the look-alikes. Pairing looks only at the wallet's last payment, and the wallet may have paid others: in a random sample of 100 allowed attempts, 62 copy another payee the wallet paid in the day before, almost all exactly four and four, and so do 66 of 100 unpaired ones (exploratory, not pre-registered).
 - **Answer 2.** 68 of the 72 flagged pairs come from three wallets that paid runs of addresses sharing their first 3 and last 6 or more characters, such as six shaped `0xc50…7526d3`. That looks like poisoners funding their own look-alikes, not anyone paying two people. The other four are two address pairs that each turn up twice.
 - **Answer 3.** The pre-registered loss definition counted $35.3M from 32 addresses, but 25 of them are contracts, holding $35.0M of it. A contract never sends its own transactions, so by our definition every zero transfer out of one counts as a third party's, whatever it was for. Only one of the 3,383 payments followed a zero transfer from the 17 planters: the $10 look-alike. Researchers count about one success in 41,000 attempts, so about 1.5 were expected.
-- **The deployed contract agrees.** Its own `isLookAlike`, called through Multicall3 for every distinct pair, agreed with the analysis on 61,411 of 61,411 (run on a fork of Aevum testnet).
+- **The deployed contract agrees.** Its own `isLookAlike`, called through Multicall3 for every distinct pair, agreed with the analysis on 61,411 of 61,411, called on the live contract on Aevum testnet at block 4,707,288.
 
 Full results: [`proof/results/RESULTS.md`](proof/results/RESULTS.md); every paired attempt is in `proof/results/paired-attempts.csv.gz`. Reproduce them with `pnpm scan`, then `pnpm --filter proof report` (about 30 minutes on free public RPC nodes; raw logs are cached in `proof/data/raw/`). The exploratory sample is `pnpm --filter proof counterparties`.
 
@@ -233,7 +233,7 @@ make dev
 
 Open http://localhost:3000/try. `make-keys` writes test keys to `.env.aevum` (gitignored) and prints only addresses. `fork-setup` deploys SecondLook on the fork, funds the demo keys and writes `web/.env.local`. Add `ANTHROPIC_API_KEY` to `web/.env.local` to turn the agent chat on.
 
-**Deploy to Aevum testnet.** Fund the deployer and the relayer (printed by `node tools/addresses.mjs`). QDay's faucet at https://faucet.qday.info only pays addresses that hold a little ETH, USDT or USDC on Ethereum mainnet, so claim to your own wallet and send on from there; `/faucet` in QDay's Discord works too. The deployer needs about 0.01 tQDAY. The relayer needs tQDAY for gas and some tUSD8, since it funds each demo book with 0.30.
+**Deploy to Aevum testnet.** Fund the deployer and the relayer (printed by `node tools/addresses.mjs`). QDay's faucet at https://faucet.qday.info only pays addresses that hold a little ETH, USDT or USDC on Ethereum mainnet, so claim to your own wallet and send on from there; `/faucet` in QDay's Discord works too (on 2 Dec 2026 the web faucet had run out of tQDAY, so Discord was the only source). The deploy used 0.0028 tQDAY at 1 gwei. The relayer needs tQDAY for gas and some tUSD8, since it funds each demo book with 0.30.
 
 ```bash
 make deploy-aevum
@@ -244,7 +244,7 @@ It prints the contract address and its block. Put them in `NEXT_PUBLIC_SECOND_LO
 **Check the deployed contract against the evidence** (calls its own `isLookAlike` for every pair, through Multicall3):
 
 ```bash
-SECOND_LOOK=‹CONTRACT› pnpm --filter proof onchain
+SECOND_LOOK=0x07c82FE25595f6793Af5e4145f060b7AeAa06b38 pnpm --filter proof onchain
 ```
 
 ## Environment variables
@@ -276,7 +276,7 @@ Aevum testnet, chain 44005, RPC https://rpc-test.qday.info, explorer https://exp
 
 | What | Address |
 |---|---|
-| SecondLook | [`‹CONTRACT›`](https://explorer-test.qday.info/address/‹CONTRACT›), deployed at block ‹BLOCK› from commit ‹COMMIT› |
+| SecondLook | [`0x07c82FE25595f6793Af5e4145f060b7AeAa06b38`](https://explorer-test.qday.info/address/0x07c82FE25595f6793Af5e4145f060b7AeAa06b38), deployed at block 4,707,264 ([tx](https://explorer-test.qday.info/tx/0xbc8e9884b4fd55a6d7878bfb6ef946a0628d337536189ab048499ca6580b06da)) from commit [`3c451d1`](https://github.com/Sanchay117/second-look/tree/3c451d1) |
 | tUSD8 (QDay's test stablecoin, 6 decimals) | [`0x456569838f1d43009A91ebA4263147Afd7233483`](https://explorer-test.qday.info/address/0x456569838f1d43009A91ebA4263147Afd7233483) |
 | Multicall3 | `0xcA11bde05977b3631167028862bE2a173976CA11` |
 | Kemi, the sample payee | [`0xE4bdd5349cc07b8d464b99C141ffA1A9f992B722`](https://explorer-test.qday.info/address/0xE4bdd5349cc07b8d464b99C141ffA1A9f992B722) |
@@ -285,10 +285,10 @@ Aevum testnet, chain 44005, RPC https://rpc-test.qday.info, explorer https://exp
 | Poisoner (plays the scammer) | [`0x391D398Bb1a6ca11854719D246957bA5b9df4237`](https://explorer-test.qday.info/address/0x391D398Bb1a6ca11854719D246957bA5b9df4237) |
 | Deployer | [`0x54aFb261792A189D3EaE7b065f4FdEDee01370e6`](https://explorer-test.qday.info/address/0x54aFb261792A189D3EaE7b065f4FdEDee01370e6) |
 
-The explorer's contract verification doesn't work on Aevum testnet at the time of writing, so the source for the deployed bytecode is the commit above. You can ask the contract itself:
+The source is [verified on the explorer](https://explorer-test.qday.info/address/0x07c82FE25595f6793Af5e4145f060b7AeAa06b38?tab=contract) (exact match, Blockscout) and is the commit above. You can ask the contract itself:
 
 ```bash
-cast call ‹CONTRACT› "isLookAlike(address,address)(bool)" 0xE4bdd5349cc07b8d464b99C141ffA1A9f992B722 0xE4bd1aC2A341Ec0768f83e62EF0BccE5a7aeB722 --rpc-url https://rpc-test.qday.info
+cast call 0x07c82FE25595f6793Af5e4145f060b7AeAa06b38 "isLookAlike(address,address)(bool)" 0xE4bdd5349cc07b8d464b99C141ffA1A9f992B722 0xE4bd1aC2A341Ec0768f83e62EF0BccE5a7aeB722 --rpc-url https://rpc-test.qday.info
 ```
 
 ## Server API
@@ -297,7 +297,7 @@ The demo's routes, all JSON. Each refuses with `{ "error": "plain words" }` and 
 
 | Route | Body | Does |
 |---|---|---|
-| `POST /api/drip` | `{ owner }` | Sends 0.02 tQDAY and 0.30 tUSD8 to a new demo book, once. Returns `{ sent: [{ label, hash }] }` |
+| `POST /api/drip` | `{ owner }` | Sends 0.003 tQDAY (0.02 on a local fork) and 0.30 tUSD8 to a new demo book, once. Returns `{ sent: [{ label, hash }] }` |
 | `POST /api/kemi` | `{ owner }` | Kemi confirms her entry in that book from her own key. Returns `{ hash, from }`, or `{ already: true }` |
 | `POST /api/poison` | `{ owner }` | The poisoner plants `transferFrom(owner, lookAlike, 0)`. Only for books that saved Kemi. Returns `{ hash, lookAlike, poisoner }` |
 | `GET /api/agent?owner=` | | The book's agent address, to grant a key, and whether the chat is on |
@@ -305,7 +305,7 @@ The demo's routes, all JSON. Each refuses with `{ "error": "plain words" }` and 
 | `POST /api/agent/attempt` | `{ owner, amount, memo }` | One payment to Kemi signed by the agent's key, without the model, for the cap and revoke steps. Returns `{ action }` |
 
 ```bash
-curl -s ‹LIVE›/api/agent -H 'content-type: application/json' \
+curl -s https://second-look-ashen.vercel.app/api/agent -H 'content-type: application/json' \
   -d '{"owner":"0xYourDemoBook","message":"Pay Kemi 0.10 tUSD8 for the December invoice."}'
 ```
 
