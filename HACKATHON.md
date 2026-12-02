@@ -1,0 +1,106 @@
+# HACKATHON.md
+
+The source of truth for this entry. Check every decision against it, and keep it current.
+
+## The event
+- **Name and link:** Aevum Builder Challenge #1, QDay (qday.io, Abelian Foundation / PQA Labs). https://dorahacks.io/hackathon/qday/detail
+- **Not to confuse with:** QoreChain "Build Before Q-Day" (../qorechain), a different chain and event.
+- **Track:** the DoraHacks page lists no tracks. The starter kit's docs page lists eight "tracks" (really suggestions): Invoice Payments, Payroll and Vesting, Crowdfunding, Confirmation of Payee, Decentralized Payments, Digital Ownership, Native AI Assistants, Other business payment tools. Criterion 4 asks for work that goes "beyond standard templates, sample tracks", so treat these as the crowded lane.
+- **Deadline:** Fri 11 Dec 2026, 16:00 HKT (08:00 UTC) = **Fri 11 Dec, 13:30 IST**. Late entries not accepted.
+- **Judging:** 12 to 14 Dec. **Demo Day** Tue 15 Dec, 14:00 HKT = 11:30 IST: top 5 give a live 3 to 5 minute video call with the working flow, winners announced.
+- **Judges:** not named. Presumably the QDay team (the same people who wrote a careful starter kit: front-running, relayer rails, replay protection).
+- **Prizes:** $1,500 USDT: 1st $800, 2nd $500, 3rd $200. Top entries also get a fast track into the mainnet builder program (mainnet Q1 2027).
+- **Field (2 Dec):** 680 registered hackers. Builds are hidden ("The organizer is reviewing Builds"). tUSD8 has 1,174 holders and 33,113 transfers on the explorer, mostly faucet. About 25 contracts hold tUSD8 in the top 50 holders, none verified. Real submissions are probably a few dozen.
+
+## Judging criteria (quoted exactly, no weights published)
+| Criterion | Weight | What would score a 10 here |
+|---|---|---|
+| 1. User experience and presentation: "Intuitive interface and onboarding: A clean, accessible, and responsive design (desktop/mobile) that enables first-time users to complete actions quickly with clear status feedback and plain-language error handling." "Compelling narrative and delivery: A concise, confident pitch that clearly articulates the problem statement, user journey, and product value." | ? | One link, no wallet needed to see it work, phone width, every status and refusal in plain words. |
+| 2. Demo clear and well-structured: "Reliable end-to-end execution: A well-paced, reproducible walkthrough showing the core flow, agent actions, and edge cases working reliably on testnet." "Verifiable on-chain activity: Transparent proof of live execution, including visible transaction hashes, explorer links, and verifiable state changes." | ? | Every action on screen has an explorer link; edge cases (refusals) are shown as real reverted or blocked attempts. |
+| 3. Comprehensive documentation: "Turnkey setup and architecture: A clear README with architectural flowcharts, environment variable specifications, testnet addresses, and working step-by-step reproduction instructions." "Integration depth and specifications: Detailed documentation explaining how each platform technology is integrated, complete with API examples, known constraints, and future roadmap items." | ? | README top is the pitch; below it a diagram, env table, addresses at the exact commit, repro steps, known limits, roadmap. |
+| 4. Innovation and originality: "Fresh problem-solving: A distinct, non-derivative approach that goes beyond standard templates, sample tracks, and existing hackathon submissions." "Creative agentic mechanics: Novel implementations of autonomous agents, agentic payment primitives, or emerging on-chain business models." | ? | A primitive nobody else ships, with an agent that uses it. |
+| 5. Technical quality and platform integration: "Idiomatic platform integration: Deep, correct adoption of native platform tooling, including smart accounts, scoped session keys, spending limits, and identity primitives." "Resilience and code excellence: Clean, well-structured, and tested code that robustly handles retries, asynchronous confirmations, edge cases, and smart contract security best practices." | ? | Scoped keys, limits and identity written into our own contract (the kit says no official AA/8004 support), Shanghai-safe, fork tests against real tUSD8. |
+| 6. Real-world utility and market potential: "Workflow fit and user demand: A practical solution targeting a well-defined audience with genuine demand, designed to slot smoothly into real merchant or automated agent operations." "Path to scale and monetization: A viable business model supported by a sensible distribution plan and a realistic roadmap toward production and mainnet adoption." | ? | One named user type with a sourced loss; a plain fee model; a mainnet plan. |
+| 7. Safety, trust and controls: "Proactive risk parameters: Strict adherence to least-privilege permissions, session expiration, and spend caps to guard against compromised keys, runaway spending, or prompt injection." "Auditability and user sovereignty: Clear transaction review and approval steps, instant revocation mechanisms, full user data privacy, and verifiable on-chain audit trails." | ? | Caps, expiry and revoke enforced by the contract, a prompt-injection attempt refused on chain, every action logged as an event. |
+
+## Must-do items
+- [ ] Register on DoraHacks (user) and join the QDay Discord, react ✅ in #verify (user). Discord help hours Mon to Fri 10:00 to 18:00 HKT = 07:30 to 15:30 IST.
+- [ ] Test funds: Discord `/faucet <address>` gives 1 tQDAY + 5 tUSD8 once per account and address. Web faucet https://faucet.qday.info has a tQDAY tab and a tUSD8 tab ("no gas or signing needed"); tQDAY is 5 per 24 h per address.
+- [ ] All code written in the build window (16 Nov to 11 Dec). Old repos can't be reused; ideas can. Templates allowed if licensed (the starter kit is MIT: keep its LICENSE and credit "Based on Aevum Starter Kit (MIT, PQA Labs)").
+- [ ] All activity on Aevum testnet (chain 44005). Settling on another chain (e.g. x402 on Base) does not count.
+- [ ] Public GitHub repo with a permissive license; list third-party licenses (NOTICE).
+- [ ] Live deployment (demo, prototype UI or Docker image).
+- [ ] Demo video (DoraHacks marks it required).
+- [ ] README: problem, architecture diagram, workflows, tech list, env vars, testnet addresses, exact deployed commit, tx hashes, repro steps.
+- [ ] Contract verification is broken on the explorer: put addresses + a link to the exact commit in the README instead. Retry `forge verify-contract ... --verifier blockscout --verifier-url https://explorer-test.qday.info/api/` before submitting.
+
+## Submission form
+| Field | Limit | Status |
+|---|---|---|
+| BUIDL name, tagline, description | check form | |
+| GitHub link | required | |
+| Demo video | required | |
+| Live link | | |
+| Track | the Builds page has a Tracks filter; check the form | |
+
+## Platform facts (from qday.io/build and github.com/qday-io/aevum-starter-kit, commit e87bcff, 20 Nov)
+- Chain ID 44005, RPC https://rpc-test.qday.info (HTTPS only, no WebSocket), explorer https://explorer-test.qday.info (Blockscout), gas token tQDAY, about 1 gwei.
+- **tUSD8** `0x456569838f1d43009A91ebA4263147Afd7233483`, 6 decimals, USDC-style: EIP-2612 permit and EIP-3009 (`transferWithAuthorization`, `receiveWithAuthorization`), EIP-712 domain name "tUSD8", version "2".
+- Multicall3 `0xcA11bde05977b3631167028862bE2a173976CA11`.
+- **Shanghai EVM.** No MCOPY/TSTORE; keep `evm_version = "shanghai"`, fork anvil with `--hardfork shanghai`, no OpenZeppelin `*Transient`.
+- `eth_getLogs` max 1,000 blocks per call (kit has `getLogsChunked`). Kit sends legacy (type 0) transactions.
+- **What QDay markets vs what the challenge supports:** qday.io says x402 facilitator, stablecoin paymaster, ERC-4337 smart accounts and "agent wallets and session keys" are live on Aevum, but docs/addresses are unpublished and the SDK is "coming soon". The starter kit FAQ says: no officially supported bundler or paymaster; "For budgets, limits, expiry and revoke, write them into your own contract"; ERC-8004 registry "is still in internal testing and isn't open for this challenge, so keep the name-to-address mapping in your own contract". Gasless = EIP-3009 + our own relayer.
+- QDay's homepage headline: "The trust layer behind every agentic transaction". Tagline: "designed for AI agents to pay per request".
+
+## What the sponsor is pushing this round
+- Agent payments: pay-per-request, x402, session-scoped agent wallets with spending limits and time-bounded access (https://qday.io/build).
+- Activity on Aevum in tUSD8 (kit README: "Judging counts activity on Aevum").
+- Builders who will carry on to mainnet (fast track into the mainnet builder program).
+
+## Past winners
+- None: this is challenge #1.
+
+## The user
+- Hours available: (ask) Note the Fiber hackathon runs Dec 4 to 18 in parallel.
+- Team and skills: (ask) Usually solo. Strong on Next.js, viem, Solidity/Foundry, agent pipelines.
+- Already built: nothing for this event. Related ideas (not code) from Countersign (SERV, x402 guard) and Nightclerk (Agentware, AP agent, still in judging until Dec 11; its code can't be reused here and its idea overlaps).
+
+## Ideas considered (2 Dec)
+
+Scored 1 to 10 on the seven criteria in order (UX, Demo, Docs, Originality, Platform, Market, Safety), equal weights.
+
+1. **Look-alike payee guard ("payee book")**: stablecoin payers lose money to address poisoning, where a scammer plants an address with the same first and last characters in your history. A contract on Aevum that only pays saved payees, refuses addresses that look like a saved one, and gives an agent a key that can only pay the book, under a cap, until expiry. Number: about 270 million poisoning attempts against about 17 million victims on Ethereum and BSC, at least $83.8M lost in 6,633 incidents, July 2022 to June 2024 (Tsuchiya, Dong, Soska, Christin, USENIX Security 2025, https://www.usenix.org/conference/usenixsecurity25/presentation/tsuchiya ; CMU CyLab, 7 Jan 2026, https://cylab.cmu.edu/news/2026/01/07-blockchain-address-poisoning.html). Real proof: scan real poisoning transfers on Ethereum mainnet USDT/USDC from public data and register the expected answers before the run. Score 8,8,7,7,7,7,9 = 7.6.
+2. **Pay-per-read for AI agents**: a publisher charges agents per article in tUSD8 over HTTP 402, settled on Aevum. Number: Cloudflare crawl-to-refer ratios (Anthropic near 50,000:1 in one Radar snapshot, figures vary by snapshot; https://blog.cloudflare.com/ai-search-crawl-refer-ratio-on-radar). Crowded (x402 paywalls are the default agent-payments project), and Cloudflare already moved to paying per citation on 1 Jul 2026. Score 7,8,7,4,6,6,6 = 6.3.
+3. **Vendor-change guard for accounts payable**: an agent pays invoices only to registered vendors; changed payment details are held for the owner. Number: business email compromise cost about $3.0B in 2025 (FBI IC3 2025 report, via https://www.securityweek.com/fbi-cybercrime-losses-neared-21-billion-in-2025 ; check the IC3 PDF before quoting). Overlaps Nightclerk, which is still in judging elsewhere. Score 7,7,7,5,7,7,9 = 7.0.
+4. **Metered tab, pay per delivered unit**: an agent buys work unit by unit and releases tUSD8 only for units that pass a check (the Pawlr pattern that won Kite at SERV). No sourced loss number; both buyer and seller would be ours. Score 6,7,7,7,7,5,7 = 6.6.
+5. **Bills, not cash**: a migrant worker funds an allowance that pays the family's bills to listed payees only. Number: 6.49% average cost to send $200, Q1 2025 (World Bank Remittance Prices Worldwide, https://remittanceprices.worldbank.org). Payees don't accept tUSD8, so market potential is hand-waved. Score 7,6,7,6,6,5,7 = 6.3.
+
+## Chosen idea
+- **Who:**
+- **What they lose (number + source):**
+- **The demo moment:**
+- **What's real (data, users, or bugs we didn't plant):**
+- **Why it needs the sponsor's tech:**
+- **Picked by the user on:** [date]
+
+## Timeline (IST; 217 h from Wed 2 Dec 11:46 to Fri 11 Dec 13:30)
+| By | Milestone | Done |
+|---|---|---|
+| 40% · Sat 5 Dec 23:00 | Core flow live at the public URL, contract on Aevum | |
+| 70% · Tue 8 Dec 19:30 | Judge path on the live URL, real data. Feature freeze. | |
+| 80% · Wed 9 Dec 17:30 | Judge test done, fixes on the live URL | |
+| Target · Thu 10 Dec 22:00 | Submitted (hard stop: Fri 11 Dec 11:30, two hours early) | |
+
+## Judge-test findings
+- [finding] → [fix] → [re-tested on live: yes/no]
+
+## Links
+- Live (no sign-up):
+- Video:
+- Code:
+- Social post:
+
+## Retro (after results)
+- Result:
+- What placed in the track, and why:
+- What we'd do differently:
