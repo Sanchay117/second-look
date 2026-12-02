@@ -75,13 +75,26 @@ Scored 1 to 10 on the seven criteria in order (UX, Demo, Docs, Originality, Plat
 4. **Metered tab, pay per delivered unit**: an agent buys work unit by unit and releases tUSD8 only for units that pass a check (the Pawlr pattern that won Kite at SERV). No sourced loss number; both buyer and seller would be ours. Score 6,7,7,7,7,5,7 = 6.6.
 5. **Bills, not cash**: a migrant worker funds an allowance that pays the family's bills to listed payees only. Number: 6.49% average cost to send $200, Q1 2025 (World Bank Remittance Prices Worldwide, https://remittanceprices.worldbank.org). Payees don't accept tUSD8, so market potential is hand-waved. Score 7,6,7,6,6,5,7 = 6.3.
 
-## Chosen idea
-- **Who:**
-- **What they lose (number + source):**
-- **The demo moment:**
-- **What's real (data, users, or bugs we didn't plant):**
-- **Why it needs the sponsor's tech:**
-- **Picked by the user on:** [date]
+## Chosen idea: Second Look
+- **One line:** a payee book on Aevum that refuses look-alike addresses, for people and their AI agents.
+- **Who:** an ops lead at a small remote studio who pays contractors in stablecoins each month by copying addresses from wallet history. Demo payee: Kemi, a freelance designer (sample person, labelled on screen).
+- **What they lose (number + source):** about 270M address-poisoning attempts against about 17M victims, at least $83.8M lost in 6,633 incidents on Ethereum and BSC, Jul 2022 to Jun 2024 (Tsuchiya et al., USENIX Security 2025). Our own measured, dated cases from Ethereum mainnet go in `proof/`.
+- **The demo moment:** a look-alike lands in your history right after you pay Kemi (we play the scammer, on Aevum, with tUSD8's own zero-value `transferFrom`). You copy it, try to pay it, and the contract refuses on chain: "looks like Kemi". Then your agent, told to pay the week's invoices, pays Kemi and can't pay the look-alike or more than its cap.
+- **What's real:** forced zero-value USDT/USDC transfers on Ethereum mainnet (labels independent of our rule, pre-registered in `proof/PREREGISTERED.md`), run through the deployed contract's own `isLookAlike`. Every demo action is a real Aevum transaction.
+- **Why it needs the sponsor's tech:** the check runs inside the same contract call that moves tUSD8, so no app, agent or injected prompt can skip it; agent keys with caps, expiry and revocation are written into the contract (the kit says to, since AA and ERC-8004 aren't open); gasless payments use tUSD8's EIP-3009.
+- **Picked by the user on:** 2 Dec 2026.
+
+### Launch post (drafted before building, Jenny style)
+> Scammers plant look-alike addresses in your wallet history: same first and last characters, different middle. Researchers counted about 270M attempts and at least $83.8M lost. [Dated real case from proof/.] So I built Second Look on QDay's Aevum testnet:
+> 1. Save who you pay, by name.
+> 2. The contract refuses any address that mimics a saved one.
+> 3. Your AI agent gets a key that can only pay saved names, under a cap, until it expires.
+> Try it, no wallet: [link]
+
+### Build plan
+- `contracts/SecondLook.sol`: payee book (look-alike refusal at save time, cool-off or payee confirmation before first payment), owner payments (approve or EIP-3009 gasless), agent keys (per-payment cap, daily cap, expiry, revoke, pause), events as the audit trail. Shanghai, bounded loops.
+- `proof/`: pre-registered rule, Ethereum mainnet scan, results run through the deployed contract.
+- `web/`: landing, `/try` (no wallet: a burner key in the browser, funded by a server drip), `/proof`, `/app` (real wallet). Agent: Claude with two tools (list saved payees, pay a saved payee); it can never pay a raw address.
 
 ## Timeline (IST; 217 h from Wed 2 Dec 11:46 to Fri 11 Dec 13:30)
 | By | Milestone | Done |
