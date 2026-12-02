@@ -1,22 +1,26 @@
 import { NextResponse } from "next/server";
-import { parseEther, parseUnits } from "viem";
+import { parseEther } from "viem";
 import { erc20Abi, TUSD8_ADDRESS } from "@aevum-kit/aevum";
+import { AMOUNTS, tusd8Units } from "@/lib/amounts";
 import { BOOK } from "@/lib/env";
 import { ensureFloat, publicClient, relayer, send, sendValue, tusd8Of } from "@/lib/server/chain";
 import { asAddress, body, fail, failWith } from "@/lib/server/http";
-import { clientIp, limited } from "@/lib/server/limits";
+import { clientIp, hitsIn, limited } from "@/lib/server/limits";
 
 /**
- * POST /api/drip { owner } funds a new demo book once: a little tQDAY for gas and 3 tUSD8 to pay with.
+ * POST /api/drip { owner } funds a new demo book once: a little tQDAY for gas and 0.30 tUSD8 to pay with.
  * Testnet tokens only. The demo key that receives them lives in the visitor's browser.
+ * A full run of the demo uses well under 0.001 tQDAY of gas at Aevum's 1 gwei; 0.02 also covers a
+ * local fork, where anvil prices gas at about 38 gwei.
  */
 export const runtime = "nodejs";
 export const maxDuration = 60;
 
 const GAS = parseEther("0.02");
-const MIN_GAS = parseEther("0.004");
-const USD = parseUnits("3", 6);
-const MIN_USD = parseUnits("2", 6);
+/** Below this a book gets gas again; the /try page reopens its funding step at the same line. */
+const MIN_GAS = parseEther("0.01");
+const USD = tusd8Units(AMOUNTS.drip);
+const MIN_USD = tusd8Units(AMOUNTS.dripBelow);
 
 export async function POST(req: Request) {
   const b = await body(req);
@@ -32,10 +36,13 @@ export async function POST(req: Request) {
     const [native, usd] = await Promise.all([publicClient.getBalance({ address: owner }), tusd8Of(owner)]);
     const sent: { label: string; hash: string }[] = [];
     if (native < MIN_GAS) sent.push({ label: "0.02 tQDAY for gas", hash: await sendValue(r, owner, GAS) });
-    if (usd < MIN_USD) {
+    // tUSD8 is scarce (the faucet gives 1 a day), so a book gets it once a day; gas can be topped up again.
+    const usdKey = `drip:usd:${owner}`;
+    if (usd < MIN_USD && hitsIn(usdKey, 86_400_000) === 0) {
       await ensureFloat(USD);
       const tx = await send(r, { address: TUSD8_ADDRESS, abi: erc20Abi, functionName: "transfer", args: [owner, USD] });
-      sent.push({ label: "3 tUSD8 to pay with", hash: tx.hash });
+      limited(usdKey, 1, 86_400_000);
+      sent.push({ label: `${AMOUNTS.drip} tUSD8 to pay with`, hash: tx.hash });
     }
     return NextResponse.json({ sent });
   } catch (e) {

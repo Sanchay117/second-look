@@ -40,14 +40,14 @@ Open [/try](‹LIVE›/try). No wallet, no sign-up: the page makes a demo key in
 
 | Step | What you do | What happens on chain |
 |---|---|---|
-| Setup | Fund your test wallet | The server sends 0.02 tQDAY for gas and 3 tUSD8 |
+| Setup | Fund your test wallet | The server sends 0.02 tQDAY for gas and 0.30 tUSD8 |
 | I | Save Kemi by name | `addPayee("Kemi", 0xE4bd…B722)`, payable after a one-day cool-off |
 | II | Kemi confirms it's her | Kemi's own key calls `confirm`, so she can be paid now |
-| III | Pay Kemi 1 tUSD8 | `approve`, then `pay(id, 1, "November invoice")` |
+| III | Pay Kemi 0.10 tUSD8 | `approve`, then `pay(id, 0.10, "November invoice")` |
 | IV | A scammer writes in your history | The poisoner calls tUSD8's `transferFrom(you, 0xE4bd…B722, 0)`: a payment you never made, to a look-alike, now tops your history |
 | V | Copy the latest line and pay it | **Refused**: "this looks like Kemi but isn't. The first 4 and last 4 characters match Kemi's; the middle doesn't." A failed transaction you can open |
-| VI | Give your AI agent a key | `setAgent(agent, 1 per payment, 2 per day, 24 hours)` and `approve(2)` |
-| VII | Ask the agent | Claude pays Kemi from a plain request and declines a forwarded "new wallet" email. Then the agent's key tries 5 tUSD8 anyway: **refused**, over its limit of 1 per payment |
+| VI | Give your AI agent a key | `setAgent(agent, 0.10 per payment, 0.20 per day, 24 hours)` and `approve(0.20)` |
+| VII | Ask the agent | Claude pays Kemi from a plain request and declines a forwarded "new wallet" email. Then the agent's key tries 0.50 tUSD8 anyway: **refused**, over its limit of 0.10 per payment |
 | VIII | Revoke the key | `revokeAgent(agent)`. The agent's next payment is **refused**: the owner revoked this key |
 
 Reload the page and the book comes back from the chain. "Start over" makes a new demo key.
@@ -89,13 +89,13 @@ sequenceDiagram
   participant Agent as Agent (Claude, on the server)
   participant Book as SecondLook (Aevum)
   participant Token as tUSD8
-  You->>Book: setAgent(agent key, 1 per payment, 2 per day, 24 hours)
-  You->>Token: approve(SecondLook, 2)
-  You->>Agent: "Pay Kemi 1 tUSD8 for the December invoice."
+  You->>Book: setAgent(agent key, 0.10 per payment, 0.20 per day, 24 hours)
+  You->>Token: approve(SecondLook, 0.20)
+  You->>Agent: "Pay Kemi 0.10 tUSD8 for the December invoice."
   Agent->>Book: list_payees: reads the book and the key's limits
   Agent->>Book: pay_payee: the agent key signs, the relayer sends agentPayBySig
   Note over Book: saved and payable? within both caps?<br/>not revoked or expired? book not paused?
-  Book->>Token: transferFrom(you, Kemi, 1)
+  Book->>Token: transferFrom(you, Kemi, 0.10)
   Book-->>You: Paid event, with the agent key as "by"
 ```
 
@@ -145,7 +145,7 @@ The refusals the demo shows, in the words the site uses:
 |---|---|---|
 | `LookAlike(savedId, saved)` | LOOK-ALIKE | "Refused: this looks like Kemi (0xE4bd…B722) but isn't. The first 4 and last 4 characters match Kemi's; the middle doesn't." |
 | `NotActiveYet(id, activeAt)` | NOT YET | "Kemi can be paid from (time). New payees wait a day unless they confirm from their own address." |
-| `OverPaymentCap(cap)` | OVER LIMIT | "Refused: over this agent's limit of 1 tUSD8 per payment." |
+| `OverPaymentCap(cap)` | OVER LIMIT | "Refused: over this agent's limit of 0.10 tUSD8 per payment." |
 | `OverDailyCap(left)` | DAILY LIMIT | "Refused: over this agent's daily limit." |
 | `AgentRevokedKey(agent)` | KEY REVOKED | "Refused: the owner revoked this agent's key." |
 | `AgentExpired(agent, at)` | KEY EXPIRED | "Refused: this agent's key expired at (time)." |
@@ -220,7 +220,7 @@ make dev
 
 Open http://localhost:3000/try. `make-keys` writes test keys to `.env.aevum` (gitignored) and prints only addresses. `fork-setup` deploys SecondLook on the fork, funds the demo keys and writes `web/.env.local`. Add `ANTHROPIC_API_KEY` to `web/.env.local` to turn the agent chat on.
 
-**Deploy to Aevum testnet.** Fund the deployer and the relayer (printed by `node tools/addresses.mjs`) from the faucet at https://faucet.qday.info or with `/faucet` in QDay's Discord. The relayer needs tQDAY and some tUSD8, since it funds each demo book with 3.
+**Deploy to Aevum testnet.** Fund the deployer and the relayer (printed by `node tools/addresses.mjs`). QDay's faucet at https://faucet.qday.info only pays addresses that hold a little ETH, USDT or USDC on Ethereum mainnet, so claim to your own wallet and send on from there; `/faucet` in QDay's Discord works too. The deployer needs about 0.01 tQDAY. The relayer needs tQDAY for gas and some tUSD8, since it funds each demo book with 0.30.
 
 ```bash
 make deploy-aevum
@@ -284,7 +284,7 @@ The demo's routes, all JSON. Each refuses with `{ "error": "plain words" }` and 
 
 | Route | Body | Does |
 |---|---|---|
-| `POST /api/drip` | `{ owner }` | Sends 0.02 tQDAY and 3 tUSD8 to a new demo book, once. Returns `{ sent: [{ label, hash }] }` |
+| `POST /api/drip` | `{ owner }` | Sends 0.02 tQDAY and 0.30 tUSD8 to a new demo book, once. Returns `{ sent: [{ label, hash }] }` |
 | `POST /api/kemi` | `{ owner }` | Kemi confirms her entry in that book from her own key. Returns `{ hash, from }`, or `{ already: true }` |
 | `POST /api/poison` | `{ owner }` | The poisoner plants `transferFrom(owner, lookAlike, 0)`. Only for books that saved Kemi. Returns `{ hash, lookAlike, poisoner }` |
 | `GET /api/agent?owner=` | | The book's agent address, to grant a key, and whether the chat is on |
@@ -293,7 +293,7 @@ The demo's routes, all JSON. Each refuses with `{ "error": "plain words" }` and 
 
 ```bash
 curl -s ‹LIVE›/api/agent -H 'content-type: application/json' \
-  -d '{"owner":"0xYourDemoBook","message":"Pay Kemi 1 tUSD8 for the December invoice."}'
+  -d '{"owner":"0xYourDemoBook","message":"Pay Kemi 0.10 tUSD8 for the December invoice."}'
 ```
 
 ## Known limits
@@ -305,6 +305,7 @@ curl -s ‹LIVE›/api/agent -H 'content-type: application/json' \
 - **The demo's agent key is derived on our server** from a seed, one per demo book. In real use the agent holds its own key and the owner grants it.
 - **The demo key lives in your browser** and holds only test tokens. The site has no real wallet mode yet.
 - **Rate limits are in memory** per server instance: enough for a testnet demo, not for production.
+- **The demo pays in tenths of a tUSD8.** QDay's faucet gives out 1 tUSD8 a day, so each demo book gets 0.30 and the relayer takes back what demo books pay Kemi. If the float runs dry, the funding step says so.
 - **Not audited.** Testnet only.
 
 ## Roadmap and business model

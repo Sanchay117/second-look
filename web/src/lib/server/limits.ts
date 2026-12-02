@@ -17,6 +17,12 @@ export function limited(bucket: string, max: number, windowMs: number): boolean 
   return recent.length > max;
 }
 
+/** How many hits `bucket` has had in the window, without adding one. */
+export function hitsIn(bucket: string, windowMs: number): number {
+  const now = Date.now();
+  return (hits.get(bucket) ?? []).filter((t) => now - t < windowMs).length;
+}
+
 /**
  * The caller's IP. Clients can write any X-Forwarded-For they like, so never trust its first entry.
  * Set TRUSTED_IP_HEADER to the header your host sets itself (Vercel: x-vercel-forwarded-for).

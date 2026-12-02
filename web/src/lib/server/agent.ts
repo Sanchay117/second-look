@@ -50,7 +50,7 @@ const tools: Anthropic.Beta.BetaTool[] = [
       type: "object",
       properties: {
         payee_id: { type: "integer", description: "The payee's id from list_payees." },
-        amount: { type: "string", description: 'Amount in tUSD8 as a decimal string, for example "1" or "0.50".' },
+        amount: { type: "string", description: 'Amount in tUSD8 as a decimal string, for example "0.10" or "1".' },
         memo: { type: "string", description: 'A short note stored with the payment, up to 31 characters, for example "Invoice 14".' },
       },
       required: ["payee_id", "amount", "memo"],

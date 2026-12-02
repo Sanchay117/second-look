@@ -212,8 +212,8 @@ export default function Home() {
             <p className="label">Try it</p>
             <h2 className="h1">Watch it refuse, in about two minutes</h2>
             <p className="lede">
-              You get a test wallet in your browser with 3 tUSD8. Save Kemi, pay her, watch a scammer plant a look-alike in your history,
-              and try to pay it. Then give an AI agent a key and try to talk it past its limits.
+              You get a test wallet in your browser with a little tUSD8, QDay&apos;s test dollar. Save Kemi, pay her, watch a scammer plant a
+              look-alike in your history, and try to pay it. Then give an AI agent a key and try to talk it past its limits.
             </p>
             <Link className="btn" href="/try">
               Start, no wallet needed
