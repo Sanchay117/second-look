@@ -20,8 +20,12 @@ const OUT = join(HERE, "..", "results");
 mkdirSync(RAW, { recursive: true });
 mkdirSync(OUT, { recursive: true });
 
-const RPC_URL = process.env.ETH_RPC ?? "https://ethereum-rpc.publicnode.com";
-const rpc = new Rpc(RPC_URL, Number(process.env.RPC_GAP_MS ?? 120));
+// Free nodes that served week-old logs and returned identical counts on the same blocks (src/probe.ts, 2 Dec 2026).
+const RPC_URLS = (
+  process.env.ETH_RPC ??
+  "https://eth.drpc.org,https://rpc.mevblocker.io,https://eth-pokt.nodies.app,https://gateway.tenderly.co/public/mainnet"
+).split(",");
+const rpc = new Rpc(RPC_URLS, Number(process.env.RPC_GAP_MS ?? 80));
 
 // ---- pre-registered parameters (PREREGISTERED.md) ----
 const WINDOW_START = Date.UTC(2026, 10, 25, 0, 0, 0) / 1000; // 25 Nov 2026 00:00 UTC
@@ -48,7 +52,6 @@ interface Transfer {
 
 const log = (...a: unknown[]) => console.log(new Date().toISOString().slice(11, 19), ...a);
 const topicAddr = (t: string) => `0x${t.slice(26)}`.toLowerCase();
-const padTopic = (a: string) => `0x${"0".repeat(24)}${a.slice(2).toLowerCase()}`;
 const cmp = (a: { block: number; li: number }, b: { block: number; li: number }) => a.block - b.block || a.li - b.li;
 
 function readJson<T>(file: string): T | undefined {
@@ -118,8 +121,9 @@ async function timestamps(from: number, to: number): Promise<Map<number, number>
 
 // ------------------------------------------------------------------ 2. transfers
 
+const STEP = 25;
+
 async function transfers(token: Token, from: number, to: number, ts: Map<number, number>): Promise<Transfer[]> {
-  const STEP = 50;
   const ranges: [number, number][] = [];
   for (let b = from; b <= to; b += STEP) ranges.push([b, Math.min(b + STEP - 1, to)]);
   let done = 0;
@@ -140,7 +144,7 @@ async function transfers(token: Token, from: number, to: number, ts: Map<number,
         ]);
       writeFileSync(file, JSON.stringify(rows));
     }
-    if (++done % 20 === 0) log(`${token}: ${done}/${ranges.length} chunks`);
+    if (++done % 40 === 0) log(`${token}: ${done}/${ranges.length} chunks (throttled ${rpc.throttled})`);
     return rows;
   });
   return chunks.flat().map(([block, li, tx, f, t, data]) => ({
@@ -155,26 +159,56 @@ async function transfers(token: Token, from: number, to: number, ts: Map<number,
   }));
 }
 
+/** Asks two or more nodes for the same cached chunks and compares counts, so a node that silently truncates shows up. */
+async function crossCheck(token: Token, from: number, to: number) {
+  const starts: number[] = [];
+  for (let b = from; b <= to; b += STEP) starts.push(b);
+  const picks = Array.from({ length: 5 }, (_, i) => starts[Math.floor(((i + 0.5) / 5) * starts.length)]);
+  const out: { range: [number, number]; cached: number; byNode: Record<string, number | string> }[] = [];
+  for (const a of picks) {
+    const b = Math.min(a + STEP - 1, to);
+    const rows = readJson<unknown[]>(join(RAW, `${token}-${a}-${b}.json`))!;
+    const cachedCount = rows.length;
+    const byNode: Record<string, number | string> = {};
+    for (const url of rpc.urls) {
+      try {
+        byNode[url] = await rpc.getLogsFrom(url, { address: TOKENS[token], topics: [TRANSFER] }, a, b);
+      } catch (e) {
+        byNode[url] = `error: ${(e as Error).message.slice(0, 60)}`;
+      }
+    }
+    out.push({ range: [a, b], cached: cachedCount, byNode });
+  }
+  // Every USDT and USDC Transfer log has 3 topics, so the cached count and each node's count should be equal.
+  const agree = out.every((c) => Object.values(c.byNode).every((n) => typeof n !== "number" || n === c.cached));
+  const answered = out.reduce((s, c) => s + Object.values(c.byNode).filter((n) => typeof n === "number").length, 0);
+  return { agree, answered, chunks: out };
+}
+
 async function senders(txs: string[], token: Token): Promise<Map<string, string>> {
   const file = join(RAW, `txfrom-${token}.json`);
   const cached = new Map(readJson<[string, string][]>(file) ?? []);
-  const missing = txs.filter((t) => !cached.has(t));
-  const chunks: string[][] = [];
-  for (let i = 0; i < missing.length; i += 20) chunks.push(missing.slice(i, i + 20));
-  let done = 0;
-  await pool(chunks, 3, async (chunk) => {
-    const res = await rpc.batch<{ from: string }>(
-      chunk.map((h) => ({ method: "eth_getTransactionByHash", params: [h] })),
-    );
-    res.forEach((r, i) => {
-      if (r.result?.from) cached.set(chunk[i], r.result.from.toLowerCase());
+  for (let round = 1; round <= 5; round++) {
+    const missing = txs.filter((t) => !cached.has(t));
+    if (missing.length === 0) break;
+    log(`${token}: tx senders round ${round}, ${missing.length} to fetch`);
+    const chunks: string[][] = [];
+    for (let i = 0; i < missing.length; i += 20) chunks.push(missing.slice(i, i + 20));
+    let done = 0;
+    await pool(chunks, 4, async (chunk) => {
+      const res = await rpc.batch<{ from: string }>(
+        chunk.map((h) => ({ method: "eth_getTransactionByHash", params: [h] })),
+      );
+      res.forEach((r, i) => {
+        if (r.result?.from) cached.set(chunk[i], r.result.from.toLowerCase());
+      });
+      if (++done % 100 === 0) {
+        log(`${token}: tx senders ${done}/${chunks.length} (throttled ${rpc.throttled})`);
+        writeFileSync(file, JSON.stringify([...cached]));
+      }
     });
-    if (++done % 50 === 0) {
-      log(`${token}: tx senders ${done}/${chunks.length} (throttled ${rpc.throttled})`);
-      writeFileSync(file, JSON.stringify([...cached]));
-    }
-  });
-  writeFileSync(file, JSON.stringify([...cached]));
+    writeFileSync(file, JSON.stringify([...cached]));
+  }
   return cached;
 }
 
@@ -213,6 +247,91 @@ interface Loss {
   attemptTx: string;
 }
 
+// ------------------------------------------------------------------ 4. losses
+
+type Row = [number, number, string, string, string, string]; // block, logIndex, tx, from, to, data
+
+interface LossScan {
+  fromBlock: number;
+  toBlock: number;
+  transfersRead: number;
+  chunks: number;
+  crossCheck: { range: [number, number]; read: number; byNode: Record<string, number | string> }[];
+  crossCheckAgree: boolean;
+}
+
+/**
+ * Every later Transfer of `token` with value > 0 from a victim to an address planted in its history.
+ * Each block from the window start to `latest` is read once and matched against the planted pairs
+ * here, instead of one topic-filtered search per pair (230,000 searches; see PREREGISTERED.md,
+ * Deviations). Window chunks come from the raw cache; later chunks keep only their matches and count.
+ */
+async function lossesFor(
+  token: Token,
+  pairs: Map<string, Attempt>,
+  blocks: { bufferStart: number; start: number; end: number; latest: number },
+): Promise<{ rows: Row[]; scan: LossScan }> {
+  const isLoss = ([block, li, , f, t, data]: Row) => {
+    const a = pairs.get(`${f}:${t}`);
+    if (!a || data === "0x" || BigInt(data) === 0n) return false;
+    return block > a.block || (block === a.block && li > a.li);
+  };
+  const toRow = (l: RawLog): Row => [Number(l.blockNumber), Number(l.logIndex), l.transactionHash, topicAddr(l.topics[1]), topicAddr(l.topics[2]), l.data];
+
+  // Window chunks, on the same edges as transfers(), already cached in full.
+  const rows: Row[] = [];
+  let read = 0;
+  for (let b = blocks.bufferStart; b <= blocks.end; b += STEP) {
+    const cached = readJson<Row[]>(join(RAW, `${token}-${b}-${Math.min(b + STEP - 1, blocks.end)}.json`));
+    if (!cached) throw new Error(`${token}: window chunk at ${b} missing from the cache`);
+    read += cached.length;
+    for (const r of cached) if (isLoss(r)) rows.push(r);
+  }
+
+  // Later chunks: fetch, keep the matches and the count.
+  const ranges: [number, number][] = [];
+  for (let b = blocks.end + 1; b <= blocks.latest; b += STEP) ranges.push([b, Math.min(b + STEP - 1, blocks.latest)]);
+  let done = 0;
+  const later = await pool(ranges, 4, async ([a, b]) => {
+    const file = join(RAW, `loss-${token}-${a}-${b}.json`);
+    let chunk = readJson<{ n: number; m: Row[] }>(file);
+    if (!chunk) {
+      const logs: RawLog[] = await rpc.getLogs({ address: TOKENS[token], topics: [TRANSFER] }, a, b);
+      const all = logs.filter((l) => l.topics.length === 3).map(toRow);
+      chunk = { n: all.length, m: all.filter(isLoss) };
+      writeFileSync(file, JSON.stringify(chunk));
+    }
+    if (++done % 100 === 0) log(`${token}: loss chunks ${done}/${ranges.length} (throttled ${rpc.throttled})`);
+    return chunk;
+  });
+  for (const c of later) {
+    read += c.n;
+    rows.push(...c.m);
+  }
+
+  // Same cross-check as the window: five later chunks, counted again on every node.
+  const picks = Array.from({ length: 5 }, (_, i) => ranges[Math.floor(((i + 0.5) / 5) * ranges.length)]);
+  const crossCheck: LossScan["crossCheck"] = [];
+  for (const [a, b] of picks) {
+    const n = readJson<{ n: number }>(join(RAW, `loss-${token}-${a}-${b}.json`))!.n;
+    const byNode: Record<string, number | string> = {};
+    for (const url of rpc.urls) {
+      try {
+        byNode[url] = await rpc.getLogsFrom(url, { address: TOKENS[token], topics: [TRANSFER] }, a, b);
+      } catch (e) {
+        byNode[url] = `error: ${(e as Error).message.slice(0, 60)}`;
+      }
+    }
+    crossCheck.push({ range: [a, b], read: n, byNode });
+  }
+  const crossCheckAgree = crossCheck.every((c) => Object.values(c.byNode).every((v) => typeof v !== "number" || v === c.read));
+  log(`${token}: losses ${rows.length} in ${read} transfers read; cross-check agree=${crossCheckAgree}`);
+  return {
+    rows,
+    scan: { fromBlock: blocks.bufferStart, toBlock: blocks.latest, transfersRead: read, chunks: ranges.length, crossCheck, crossCheckAgree },
+  };
+}
+
 function lastBefore(list: Transfer[], at: { block: number; li: number }): Transfer | undefined {
   let lo = 0;
   let hi = list.length; // first index >= at
@@ -234,10 +353,13 @@ async function main() {
   const attempts: Attempt[] = [];
   const realOutByToken = new Map<Token, Map<string, Transfer[]>>();
   const counts: Record<string, Record<string, number>> = {};
+  const crossChecks: Record<string, Awaited<ReturnType<typeof crossCheck>>> = {};
 
   for (const token of Object.keys(TOKENS) as Token[]) {
     const all = await transfers(token, blocks.bufferStart, blocks.end, ts);
     all.sort(cmp);
+    crossChecks[token] = await crossCheck(token, blocks.bufferStart, blocks.end);
+    log(`${token} cross-check: agree=${crossChecks[token].agree}, ${crossChecks[token].answered} node answers`);
     const inWindow = (t: Transfer) => t.ts >= WINDOW_START && t.ts < WINDOW_END;
 
     const realOut = new Map<string, Transfer[]>();
@@ -320,66 +442,46 @@ async function main() {
   }
   log(`controls: ${controlPairs} consecutive pairs, ${distinct.size} distinct, ${flaggedControls.length} flagged`);
 
-  // Losses: later real transfers from a victim to its planted address, up to today.
+  // Losses: later real transfers from a victim to its planted address, through the scan's last block.
   const lossesFile = join(RAW, `losses-${blocks.latest}.json`);
+  const lossScanFile = join(RAW, `loss-scan-${blocks.latest}.json`);
   let losses = readJson<Loss[]>(lossesFile);
-  if (!losses) {
-    const firstByPair = new Map<string, Attempt>();
-    for (const a of [...attempts].sort(cmp)) {
-      const k = `${a.token}:${a.victim}:${a.planted}`;
-      if (!firstByPair.has(k)) firstByPair.set(k, a);
-    }
-    const pairs = [...firstByPair.values()];
-    log(`loss search over ${pairs.length} victim/planted pairs`);
+  let lossScan = readJson<Record<string, LossScan>>(lossScanFile);
+  if (!losses || !lossScan) {
     const found: Loss[] = [];
-    const groups: Attempt[][] = [];
-    for (let i = 0; i < pairs.length; i += 5) groups.push(pairs.slice(i, i + 5));
-    let done = 0;
-    await pool(groups, 2, async (group) => {
-      const res = await rpc.batch<RawLog[]>(
-        group.map((a) => ({
-          method: "eth_getLogs",
-          params: [
-            {
-              address: TOKENS[a.token],
-              topics: [TRANSFER, padTopic(a.victim), padTopic(a.planted)],
-              fromBlock: hex(a.block),
-              toBlock: hex(blocks.latest),
-            },
-          ],
-        })),
-      );
-      for (let i = 0; i < group.length; i++) {
-        const a = group[i];
-        let logs = res[i].result;
-        if (!logs) logs = await rpc.getLogs(
-          { address: TOKENS[a.token], topics: [TRANSFER, padTopic(a.victim), padTopic(a.planted)] },
-          a.block,
-          blocks.latest,
-        );
-        for (const l of logs) {
-          const value = l.data === "0x" ? 0n : BigInt(l.data);
-          const block = Number(l.blockNumber);
-          if (value === 0n || (block === a.block && Number(l.logIndex) <= a.li)) continue;
-          const pairedAttempt = paired.find((p) => p.token === a.token && p.victim === a.victim && p.planted === a.planted);
-          found.push({
-            token: a.token,
-            victim: a.victim,
-            planted: a.planted,
-            imitated: pairedAttempt?.imitated,
-            amount: value.toString(),
-            amountUsd: Number(value) / 1e6,
-            tx: l.transactionHash,
-            block,
-            leading: pairedAttempt?.leading,
-            trailing: pairedAttempt?.trailing,
-            refusedByRule: pairedAttempt?.refused,
-            attemptTx: a.tx,
-          });
-        }
+    lossScan = {};
+    // A paired attempt on the same (victim, planted) pair, for the imitated address and the rule's answer.
+    const pairedByPair = new Map<string, Attempt>();
+    for (const p of paired) if (!pairedByPair.has(`${p.token}:${p.victim}:${p.planted}`)) pairedByPair.set(`${p.token}:${p.victim}:${p.planted}`, p);
+    for (const token of Object.keys(TOKENS) as Token[]) {
+      const pairs = new Map<string, Attempt>(); // victim:planted -> earliest attempt
+      for (const a of attempts.filter((x) => x.token === token).sort(cmp)) {
+        const k = `${a.victim}:${a.planted}`;
+        if (!pairs.has(k)) pairs.set(k, a);
       }
-      if (++done % 50 === 0) log(`loss search ${done}/${groups.length}`);
-    });
+      log(`${token}: loss search over ${pairs.size} victim/planted pairs, blocks ${blocks.bufferStart} to ${blocks.latest}`);
+      const { rows, scan } = await lossesFor(token, pairs, blocks);
+      lossScan[token] = scan;
+      for (const [block, , tx, f, t, data] of rows) {
+        const a = pairs.get(`${f}:${t}`)!;
+        const p = pairedByPair.get(`${token}:${f}:${t}`);
+        const value = BigInt(data);
+        found.push({
+          token,
+          victim: f,
+          planted: t,
+          imitated: p?.imitated,
+          amount: value.toString(),
+          amountUsd: Number(value) / 1e6,
+          tx,
+          block,
+          leading: p?.leading,
+          trailing: p?.trailing,
+          refusedByRule: p?.refused,
+          attemptTx: a.tx,
+        });
+      }
+    }
     // Timestamps for loss blocks.
     for (let i = 0; i < found.length; i += 20) {
       const part = found.slice(i, i + 20);
@@ -390,6 +492,7 @@ async function main() {
     }
     losses = found.sort((x, y) => y.amountUsd - x.amountUsd);
     writeFileSync(lossesFile, JSON.stringify(losses));
+    writeFileSync(lossScanFile, JSON.stringify(lossScan));
   }
 
   // ---- summary ----
@@ -417,7 +520,8 @@ async function main() {
   const summary = {
     ranAt: new Date().toISOString(),
     codeCommit: commit,
-    rpc: RPC_URL,
+    rpc: RPC_URLS,
+    crossCheck: crossChecks,
     window: { startUtc: new Date(WINDOW_START * 1000).toISOString(), endUtc: new Date(WINDOW_END * 1000).toISOString(), ...blocks },
     counts,
     attempts: attempts.length,
@@ -432,6 +536,7 @@ async function main() {
     matchDistribution: dist,
     sensitivity,
     controls: { consecutivePairs: controlPairs, distinctPairs: distinct.size, flagged: flaggedControls.length },
+    lossSearch: lossScan,
     losses: {
       count: losses.length,
       victims: new Set(losses.map((l) => l.victim)).size,
@@ -440,6 +545,7 @@ async function main() {
       pairedRefusedByRule: losses.filter((l) => l.refusedByRule).length,
     },
     rpcCalls: rpc.calls,
+    rpcCallsByNode: rpc.callsByUrl,
     rpcThrottled: rpc.throttled,
     seconds: Math.round((Date.now() - t0) / 1000),
   };

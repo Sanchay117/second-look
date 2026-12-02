@@ -42,4 +42,4 @@ For an attempt (V, A) at time t, the imitated payee R is the recipient of V's **
 
 ## Deviations
 
-None yet.
+1. **2 Dec 2026, how losses are searched (the definition is unchanged).** The plan above says a topic-filtered search per (victim, planted) pair. The window has 230,496 such pairs, and on free public nodes that search ran at about 18 pairs a minute, roughly ten days in all. We stopped it after about 2,750 pairs, before it had written or logged any result. Instead, the scan now reads every USDT and USDC `Transfer` once, from the start of the window's 60-minute buffer to block 26,540,668 (the latest block when the scan started, 2 Dec 2026), and matches each one against the planted pairs locally. A loss is still any transfer with value > 0 from V to a planted A after the attempt. Five of the later block ranges are counted again on every node, as the window's were, and the counts are published with the results.

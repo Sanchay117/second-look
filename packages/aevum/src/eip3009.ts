@@ -1,7 +1,7 @@
 import type { Address, Hex } from "viem";
 import { tusd8Domain } from "./contracts";
 
-/** EIP-712 types for the message a buyer signs to pay `Checkout.payWithAuthorization`. */
+/** EIP-712 types for tUSD8's `receiveWithAuthorization`. */
 export const receiveWithAuthorizationTypes = {
   ReceiveWithAuthorization: [
     { name: "from", type: "address" },
@@ -13,23 +13,23 @@ export const receiveWithAuthorizationTypes = {
   ],
 } as const;
 
-export interface CheckoutAuthorization {
+export interface ReceiveAuthorization {
   from: Address;
-  /** Must be the Checkout contract. */
+  /** The contract that pulls the funds: for Second Look, the SecondLook contract. */
   to: Address;
   value: bigint;
   validAfter: bigint;
   validBefore: bigint;
-  /** Must be `Checkout.authorizationNonce(orderId)`. */
+  /** For Second Look: `SecondLook.authorizationNonce(owner, id, amount, memo, salt)`. */
   nonce: Hex;
 }
 
 /**
  * Typed data for `signTypedData` (viem / wagmi). Pass the result straight to the wallet.
  *
- *   const sig = await walletClient.signTypedData({ account, ...checkoutTypedData(...) })
+ *   const sig = await walletClient.signTypedData({ account, ...receiveTypedData(...) })
  */
-export function checkoutTypedData(chainId: number, token: Address, message: CheckoutAuthorization) {
+export function receiveTypedData(chainId: number, token: Address, message: ReceiveAuthorization) {
   return {
     domain: tusd8Domain(chainId, token),
     types: receiveWithAuthorizationTypes,

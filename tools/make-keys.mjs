@@ -7,13 +7,14 @@
 // DEPLOYER_PRIVATE_KEY  deploys SecondLook (needs a little tQDAY)
 // RELAYER_PRIVATE_KEY   pays gas for gasless actions and funds demo wallets (tQDAY + tUSD8)
 // KEMI_PRIVATE_KEY      the demo payee "Kemi", a sample person: confirms her entry, receives payments
+// POISONER_PRIVATE_KEY  plays the scammer in the demo: plants zero transfers in demo books' histories
 // AGENT_SEED            derives one agent key per demo book (keccak256(seed, owner))
 import { existsSync, readFileSync, appendFileSync } from "node:fs";
 import { generatePrivateKey, privateKeyToAddress } from "viem/accounts";
 
 const file = new URL("../.env.aevum", import.meta.url);
 const current = existsSync(file) ? readFileSync(file, "utf8") : "";
-const names = ["DEPLOYER_PRIVATE_KEY", "RELAYER_PRIVATE_KEY", "KEMI_PRIVATE_KEY", "AGENT_SEED"];
+const names = ["DEPLOYER_PRIVATE_KEY", "RELAYER_PRIVATE_KEY", "KEMI_PRIVATE_KEY", "POISONER_PRIVATE_KEY", "AGENT_SEED"];
 const lines = [];
 for (const name of names) {
   if (new RegExp(`^${name}=`, "m").test(current)) {

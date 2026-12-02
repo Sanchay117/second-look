@@ -1,6 +1,7 @@
 /**
- * A small JSON-RPC client for the scan: batching, retries with backoff, and getLogs that splits
- * its block range whenever the node says the range or the result is too big.
+ * A small JSON-RPC client for the scan. It spreads requests over several free nodes, spaces them out,
+ * retries on another node when one is busy, and splits a getLogs range only when the range itself is
+ * the problem.
  */
 
 export interface RawLog {
@@ -14,51 +15,63 @@ export interface RawLog {
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+/** Errors that mean "ask for fewer blocks", as opposed to "try again". */
+const RANGE_ERROR = /range|results|too large|too many logs|response size|exceed|max.*block/i;
+
 export class Rpc {
   private id = 0;
   private nextSlot = 0;
+  private turnCount = 0;
   calls = 0;
   throttled = 0;
-  readonly url: string;
-  /** Minimum gap between request starts. Free public nodes rate-limit bursts. */
+  readonly urls: string[];
+  readonly callsByUrl: Record<string, number> = {};
+  /** Minimum gap between request starts, across all nodes. */
   readonly gapMs: number;
 
-  constructor(url: string, gapMs = 120) {
-    this.url = url;
+  constructor(urls: string[], gapMs = 80) {
+    this.urls = urls;
     this.gapMs = gapMs;
   }
 
-  /** Spaces request starts at least `gapMs` apart, across all callers. */
-  private async turn(): Promise<void> {
+  /** Waits for a free slot and returns the node to use, rotating through the list. */
+  private async turn(): Promise<string> {
     const now = Date.now();
     const at = Math.max(now, this.nextSlot);
     this.nextSlot = at + this.gapMs;
     if (at > now) await sleep(at - now);
+    return this.urls[this.turnCount++ % this.urls.length];
   }
 
-  private async post(body: unknown): Promise<unknown> {
+  private async post(body: unknown, accept: (out: unknown) => boolean = () => true): Promise<unknown> {
     let wait = 1_000;
     for (let attempt = 0; ; attempt++) {
-      await this.turn();
+      const url = await this.turn();
       let retryAfter = 0;
       try {
-        const res = await fetch(this.url, {
+        const res = await fetch(url, {
           method: "POST",
           headers: { "content-type": "application/json" },
           body: JSON.stringify(body),
           signal: AbortSignal.timeout(60_000),
         });
         this.calls++;
-        if (res.status === 429 || res.status >= 500) {
-          if (res.status === 429) this.throttled++;
+        this.callsByUrl[url] = (this.callsByUrl[url] ?? 0) + 1;
+        if (res.status === 429) this.throttled++;
+        if (!res.ok) {
           retryAfter = Number(res.headers.get("retry-after") ?? 0) * 1_000;
-          throw new Error(`HTTP ${res.status}`);
+          throw new Error(`HTTP ${res.status} from ${url}`);
         }
-        return await res.json();
+        const out = await res.json();
+        if (!accept(out)) throw new Error(`unusable reply from ${url}: ${JSON.stringify(out).slice(0, 160)}`);
+        return out;
       } catch (e) {
-        if (attempt >= 14) throw e;
-        await sleep(Math.max(wait, retryAfter));
-        wait = Math.min(wait * 2, 60_000);
+        if (attempt >= 3 * this.urls.length + 6) throw e;
+        // Another node is tried right away; back off only after a full lap of failures.
+        if ((attempt + 1) % this.urls.length === 0) {
+          await sleep(Math.max(wait, retryAfter));
+          wait = Math.min(wait * 2, 60_000);
+        }
       }
     }
   }
@@ -78,8 +91,7 @@ export class Rpc {
     const base = this.id;
     const body = calls.map((c, i) => ({ jsonrpc: "2.0", id: base + i + 1, method: c.method, params: c.params }));
     this.id += calls.length;
-    const out = (await this.post(body)) as { id: number; result?: T; error?: { message: string } }[];
-    if (!Array.isArray(out)) throw new Error(`batch not supported: ${JSON.stringify(out).slice(0, 200)}`);
+    const out = (await this.post(body, Array.isArray)) as { id: number; result?: T; error?: { message: string } }[];
     const byId = new Map(out.map((o) => [o.id, o]));
     return body.map((b) => {
       const o = byId.get(b.id);
@@ -113,17 +125,37 @@ export class Rpc {
     return lo;
   }
 
-  /** eth_getLogs over [from, to], halving the range on "too many results" style errors. */
-  async getLogs(filter: { address: string; topics: (string | null)[] }, from: number, to: number): Promise<RawLog[]> {
+  /**
+   * eth_getLogs over [from, to]. A busy node gets retried (the retry lands on the next node);
+   * a "range too big" answer, or repeated failures, splits the range in half.
+   */
+  async getLogs(filter: { address: string; topics: (string | null)[] }, from: number, to: number, tries = 0): Promise<RawLog[]> {
     try {
       return await this.call<RawLog[]>("eth_getLogs", [{ ...filter, fromBlock: hex(from), toBlock: hex(to) }]);
     } catch (e) {
+      const msg = (e as Error).message;
+      if (!RANGE_ERROR.test(msg) && tries < 2 * this.urls.length) return this.getLogs(filter, from, to, tries + 1);
       if (from === to) throw e;
       const mid = Math.floor((from + to) / 2);
       const left = await this.getLogs(filter, from, mid);
       const right = await this.getLogs(filter, mid + 1, to);
       return left.concat(right);
     }
+  }
+
+  /** getLogs on one named node, no rotation. Used to cross-check nodes against each other. */
+  async getLogsFrom(url: string, filter: { address: string; topics: (string | null)[] }, from: number, to: number): Promise<number> {
+    await this.turn();
+    const res = await fetch(url, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ jsonrpc: "2.0", id: ++this.id, method: "eth_getLogs", params: [{ ...filter, fromBlock: hex(from), toBlock: hex(to) }] }),
+      signal: AbortSignal.timeout(60_000),
+    });
+    this.calls++;
+    const out = (await res.json()) as { result?: RawLog[]; error?: { message: string } };
+    if (!out.result) throw new Error(out.error?.message ?? `HTTP ${res.status}`);
+    return out.result.length;
   }
 }
 
