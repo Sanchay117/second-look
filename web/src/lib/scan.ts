@@ -33,7 +33,10 @@ export interface Scan {
   pairedRefused?: number;
   pairedAllowed?: number;
   controls?: { distinctPairs: number; flagged: number };
+  /** Payments to planted addresses that imitated a payee the wallet had just paid, and that the rule refuses. */
   losses?: { count: number; victims: number; totalUsd: number; pairedRefusedByRule: number; ofWhichPaired: number };
+  /** Every payment to a planted address, as pre-registered (includes contracts the wallet used anyway). */
+  allLosses?: { count: number; victims: number; totalUsd: number };
   onchain?: { contract: string; chainId: number; agreed: number; checked: number } | null;
   cases?: ScanCase[];
   matchDistribution?: { leading: number; trailing: number; count: number }[];
