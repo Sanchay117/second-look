@@ -43,3 +43,11 @@ For an attempt (V, A) at time t, the imitated payee R is the recipient of V's **
 ## Deviations
 
 1. **2 Dec 2026, how losses are searched (the definition is unchanged).** The plan above says a topic-filtered search per (victim, planted) pair. The window has 230,496 such pairs, and on free public nodes that search ran at about 18 pairs a minute, roughly ten days in all. We stopped it after about 2,750 pairs, before it had written or logged any result. Instead, the scan now reads every USDT and USDC `Transfer` once, from the start of the window's 60-minute buffer to block 26,540,668 (the latest block when the scan started, 2 Dec 2026), and matches each one against the planted pairs locally. A loss is still any transfer with value > 0 from V to a planted A after the attempt. Five of the later block ranges are counted again on every node, as the window's were, and the counts are published with the results.
+
+## Added after the first run (exploratory, not part of the plan)
+
+Written on 2 Dec 2026, after the scan's results were in. None of these change the pre-registered answers above; they explain them, and `results/RESULTS.md` labels them as added.
+
+1. **Who sent the attempts.** Each attempt's transaction sender, to group the refused look-alikes by planter and see who sent the attempts the rule allows.
+2. **Which loss "wallets" are contracts.** One `eth_getCode` per address in the loss list, because a contract never sends its own transactions, so the "sent by a third party" label can't separate poisoning from a contract's ordinary zero transfers.
+3. **Whom the allowed and unpaired attempts imitate** (`src/counterparties.ts`). For a fixed random sample (seed 20261202) of 100 allowed and 100 unpaired attempts: does the planted address copy the first 3 and last 3 characters of anyone who paid the wallet at least $1 in the hour before, or anyone it paid at least $1 in the day before?

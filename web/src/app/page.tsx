@@ -7,7 +7,7 @@ import { Rosette } from "@/components/Rosette";
 import { Stamp } from "@/components/Stamp";
 import { addressUrl, BOOK, KEMI, networkLabel, repoUrl } from "@/lib/env";
 import { MARK_SEED } from "@/lib/mark";
-import { fmtInt, pct, scan, usdFmt } from "@/lib/scan";
+import { fmtInt, fmtWord, scan } from "@/lib/scan";
 
 /** Used only if NEXT_PUBLIC_KEMI isn't set, so the page still renders before the demo is configured. */
 const SAMPLE_KEMI = "0xe4bd5c6a0b4f2b8e0d3f1c9a7e5b3d1f0a2cb722";
@@ -16,7 +16,6 @@ export default function Home() {
   const kemi = KEMI ?? SAMPLE_KEMI;
   const look = makeLookAlike(kemi as `0x${string}`);
   const contractUrl = BOOK ? addressUrl(BOOK) : undefined;
-  const loss = scan.cases?.[0];
 
   return (
     <>
@@ -135,8 +134,8 @@ export default function Home() {
               {scan.ready ? (
                 <>
                   {" "}
-                  We counted {fmtInt(scan.attempts)} more on Ethereum in one day, {scan.windowLabel}.{" "}
-                  <Link href="/proof">See the scan</Link>.
+                  On {scan.windowLabel} alone, we found {fmtInt(scan.pairedRefused)} more on Ethereum&apos;s USDT and USDC, planted a
+                  median of {Math.round(scan.medianMinutes ?? 0)} minutes after a real payment. <Link href="/proof">See the scan</Link>.
                 </>
               ) : null}
             </p>
@@ -253,15 +252,10 @@ export default function Home() {
                 <span>
                   {scan.ready ? (
                     <>
-                      {fmtInt(scan.paired)} real attempts on Ethereum on {scan.windowLabel}, each paired with the payment it imitated. The
-                      rule refuses {pct(scan.pairedRefused, scan.paired)} of them, and wrongly flags {fmtInt(scan.controls?.flagged)} of{" "}
-                      {fmtInt(scan.controls?.distinctPairs)} ordinary payment pairs.{" "}
-                      {loss ? (
-                        <>
-                          The biggest loss we found: {usdFmt(loss.amountUsd)} {loss.token}.{" "}
-                        </>
-                      ) : null}
-                      <Link href="/proof">The evidence</Link>.
+                      On {scan.windowLabel}, {fmtWord(scan.planters)} addresses planted {fmtInt(scan.pairedRefused)} look-alikes of payees
+                      that wallets on Ethereum had just paid. Nearly all copy four or more characters at each end; the rule refuses from
+                      three. Of {fmtInt(scan.controls?.distinctPairs)} pairs of ordinary payments, it flagged {fmtInt(scan.controls?.flagged)}.{" "}
+                      <Link href="/proof">The evidence</Link>, including what it lets through.
                     </>
                   ) : (
                     <>A scan of real poisoning on Ethereum mainnet, USDT and USDC, 25 Nov 2026. Results are being checked.</>

@@ -25,7 +25,7 @@ The source of truth for this entry. Check every decision against it, and keep it
 
 ## Must-do items
 - [ ] Register on DoraHacks (user) and join the QDay Discord, react ✅ in #verify (user). Discord help hours Mon to Fri 10:00 to 18:00 HKT = 07:30 to 15:30 IST.
-- [ ] Test funds: Discord `/faucet <address>` gives 1 tQDAY + 5 tUSD8 once per account and address. Web faucet https://faucet.qday.info has a tQDAY tab and a tUSD8 tab ("no gas or signing needed"); tQDAY is 5 per 24 h per address.
+- [ ] Test funds: Discord `/faucet <address>` gives 1 tQDAY + 5 tUSD8 once per account and address. Web faucet https://faucet.qday.info (checked 2 Dec): connect a wallet, then 5 tQDAY and **1 tUSD8** per 24 h; the recipient can be any address but must hold about 0.0001 ETH, 1 USDT or 1 USDC on Ethereum mainnet. Our fresh test keys hold nothing on mainnet, so the user claims to their own wallet and sends on. tUSD8 is the scarce input: the demo pays in tenths (0.30 per demo book) and the relayer takes back what books pay Kemi.
 - [ ] All code written in the build window (16 Nov to 11 Dec). Old repos can't be reused; ideas can. Templates allowed if licensed (the starter kit is MIT: keep its LICENSE and credit "Based on Aevum Starter Kit (MIT, PQA Labs)").
 - [ ] All activity on Aevum testnet (chain 44005). Settling on another chain (e.g. x402 on Base) does not count.
 - [ ] Public GitHub repo with a permissive license; list third-party licenses (NOTICE).
@@ -103,6 +103,17 @@ Scored 1 to 10 on the seven criteria in order (UX, Demo, Docs, Originality, Plat
 | 70% · Tue 8 Dec 19:30 | Judge path on the live URL, real data. Feature freeze. | |
 | 80% · Wed 9 Dec 17:30 | Judge test done, fixes on the live URL | |
 | Target · Thu 10 Dec 22:00 | Submitted (hard stop: Fri 11 Dec 11:30, two hours early) | |
+
+## Progress
+- **2 Dec, build:** contract (28 unit + 3 fork tests against real tUSD8), `/try` judge path, landing, `/proof`, README, agent chat. Whole flow verified on a local Aevum fork (`make fork`, chain 440050). Commits a1819ca (README, report, Next 16.4.6 after the build flagged a vulnerability in 16.4.3) and c7bf1da (demo pays in tenths of a tUSD8).
+- **2 Dec, evidence:** mainnet scan of 25 Nov 2026 done (1,911 s, 4,024 calls, every node count agreed). 17 addresses planted 59,272 look-alikes of payees 36,976 wallets had just paid, median 12.6 min after the payment; 51,722 copy exactly 4 and 4. Paired refused 70.1% against an expected "all": the allowed ones share nothing with the paired payee and 24,855 of 25,309 come from the same four planters. Controls 72 of 522,804 flagged, 68 from three wallets paying look-alike runs. One real look-alike loss ($10 USDT, 28 Nov). The pre-registered loss definition was too broad ($35.3M, 99.3% contracts). Contract `isLookAlike` agrees on 61,411 of 61,411 pairs (fork). Write-up: `proof/results/RESULTS.md`.
+
+## Deploy checklist (blocked on test funds)
+1. User claims at faucet.qday.info (to their own mainnet-funded wallet) and Discord `/faucet`, then sends about 0.05 tQDAY to the deployer `0x54aFb261792A189D3EaE7b065f4FdEDee01370e6`, and the rest of the tQDAY plus all tUSD8 to the relayer `0x636f70C878196106902eF65dD52e74B99CD03670`. `node tools/addresses.mjs` prints these.
+2. `make deploy-aevum`; note the address, block and commit.
+3. Host env: `NEXT_PUBLIC_NETWORK=aevum`, `NEXT_PUBLIC_SECOND_LOOK_AEVUM`, `NEXT_PUBLIC_DEPLOY_BLOCK_AEVUM`, `NEXT_PUBLIC_SITE_URL`, relayer key, `ANTHROPIC_API_KEY`.
+4. `SECOND_LOOK=… pnpm --filter proof onchain` against Aevum, then `node src/report.ts` in `proof/`, commit.
+5. README: fill ‹LIVE›, ‹VIDEO›, ‹CONTRACT›, ‹BLOCK›, ‹COMMIT›, and change "on a fork of Aevum" in the Proof line to the live contract.
 
 ## Judge-test findings
 - [finding] → [fix] → [re-tested on live: yes/no]

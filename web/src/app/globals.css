@@ -635,9 +635,18 @@ code,
   margin: 28px 0 20px;
 }
 
-.figure-row p {
+.figure-row p:not(.figure) {
   margin: 6px 0 0;
   font-size: 0.98rem;
+}
+
+.figure-row .figure {
+  font-size: clamp(2.6rem, 4.6vw, 4rem);
+}
+
+/* For a figure row in half a section-grid. */
+.figure-row.compact .figure {
+  font-size: clamp(2.2rem, 3.6vw, 3rem);
 }
 
 .source {
@@ -1140,6 +1149,92 @@ details summary {
 .scroll-x {
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
+}
+
+/* Attempts by characters copied: two towers and an empty valley, with the rule's line in it. */
+.shape-chart {
+  margin: 28px 0 0;
+}
+
+.shape-plot,
+.shape-axis {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.shape-plot {
+  align-items: end;
+  height: 250px;
+  border-bottom: 1px solid var(--rule-strong);
+}
+
+.shape-col {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  height: 100%;
+}
+
+.shape-count {
+  font-family: var(--font-data);
+  font-size: 0.72rem;
+  text-align: center;
+  margin-bottom: 6px;
+}
+
+.shape-bar {
+  display: block;
+  min-height: 2px;
+  background: var(--intaglio-soft);
+}
+
+.shape-col.refused .shape-bar {
+  background: var(--seal);
+}
+
+.shape-col.first-refused::before {
+  content: "";
+  position: absolute;
+  left: -6px;
+  top: 0;
+  bottom: 0;
+  border-left: 1px dashed var(--intaglio);
+}
+
+.shape-col.first-refused::after {
+  content: "rule";
+  position: absolute;
+  top: -20px;
+  left: -6px;
+  transform: translateX(-50%);
+  font-family: var(--font-data);
+  font-size: 0.66rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--intaglio-soft);
+}
+
+.shape-axis {
+  padding-top: 8px;
+  font-family: var(--font-data);
+  font-size: 0.8rem;
+  text-align: center;
+}
+
+.shape-chart figcaption {
+  margin-top: 14px;
+}
+
+.expect td:first-child {
+  width: 30%;
+}
+
+.expect td:nth-child(2) {
+  white-space: nowrap;
+  font-family: var(--font-data);
+  font-size: 0.8rem;
 }
 
 /* ---------------------------------------------------------------- small screens */

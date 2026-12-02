@@ -20,6 +20,9 @@ web/next-env.d.ts
 
 # Raw chain data pulled by the scan (large; results are committed, raw logs are re-fetchable)
 proof/data/raw/
+# Every attempt the scan found (97 MB). The paired ones are committed as paired-attempts.csv.gz;
+# `pnpm --filter proof scan` rebuilds the full list.
+proof/results/attempts.json
 
 .DS_Store
 .vercel

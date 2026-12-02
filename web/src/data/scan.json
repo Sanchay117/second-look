@@ -1,3 +1,224 @@
 {
-  "ready": false
+  "ready": true,
+  "windowLabel": "25 Nov 2026",
+  "windowStartUtc": "2026-11-25T00:00:00.000Z",
+  "windowEndUtc": "2026-11-26T00:00:00.000Z",
+  "blocks": {
+    "start": 26488469,
+    "end": 26495642
+  },
+  "transfersInWindow": 1677736,
+  "zeroValueInWindow": 268386,
+  "attempts": 268287,
+  "victims": 143481,
+  "attackerSenders": 278,
+  "paired": 84581,
+  "unpaired": 183706,
+  "pairedRefused": 59272,
+  "pairedAllowed": 25309,
+  "planters": 17,
+  "fromPlanters": 267725,
+  "topPlanter": 46920,
+  "refusedVictims": 36976,
+  "medianMinutes": 12.6,
+  "withinMinute": 2885,
+  "exact44": 51722,
+  "atThreshold": 704,
+  "allowedNothing": 22168,
+  "nothingByChancePct": 87.9,
+  "allowedChance": 25199,
+  "allowedFromTopFour": 24855,
+  "nearMisses": 110,
+  "weakerEnd": [
+    {
+      "copied": 0,
+      "label": "0",
+      "count": 25139
+    },
+    {
+      "copied": 1,
+      "label": "1",
+      "count": 99
+    },
+    {
+      "copied": 2,
+      "label": "2",
+      "count": 71
+    },
+    {
+      "copied": 3,
+      "label": "3",
+      "count": 704
+    },
+    {
+      "copied": 4,
+      "label": "4",
+      "count": 58351
+    },
+    {
+      "copied": 5,
+      "label": "5+",
+      "count": 217
+    }
+  ],
+  "explored": {
+    "seed": 20261202,
+    "allowed": {
+      "sampled": 100,
+      "copiesPayer": 0,
+      "copiesPayee": 62,
+      "unexplained": 38
+    },
+    "unpaired": {
+      "sampled": 100,
+      "copiesPayer": 0,
+      "copiesPayee": 66,
+      "unexplained": 34
+    }
+  },
+  "controls": {
+    "distinctPairs": 522804,
+    "flagged": 72,
+    "runs": 68,
+    "runSenders": 3,
+    "runExample": {
+      "shape": "0xc50…7526d3",
+      "count": 6
+    },
+    "others": 4
+  },
+  "losses": {
+    "count": 1,
+    "victims": 1,
+    "totalUsd": 10,
+    "searchedTo": "2 Dec 2026",
+    "latestBlock": 26540668
+  },
+  "allLosses": {
+    "count": 3383,
+    "victims": 32,
+    "totalUsd": 35261247.68,
+    "contractVictims": 25,
+    "contractUsd": 35028616,
+    "fromPlanters": 1
+  },
+  "onchain": null,
+  "cases": [
+    {
+      "token": "USDT",
+      "victim": "0xb133609a56ff60a9b0cb710fbb7f4c281145b9a8",
+      "imitated": "0x172547f8d2729f22824da4bc0bf526fefdf94fb6",
+      "planted": "0x1725e3d61445ca681bc8ee5d627f62a901684fb6",
+      "leading": 4,
+      "trailing": 4,
+      "attemptTx": "0x04deee29d39a891fdcefa6a6d483137587bbe0c36d6645fc9fad588c7032ddd8",
+      "lossTx": "0xe21569c4cf9a590b1a235acfc07b7c8d05ccfdacef813b7ba27eb5f5b10fdf94",
+      "amountUsd": 10,
+      "lostAt": "28 Nov 2026, 13:34 UTC",
+      "lostOn": "28 Nov 2026"
+    }
+  ],
+  "matchDistribution": [
+    {
+      "leading": 4,
+      "trailing": 4,
+      "count": 51722,
+      "refused": true
+    },
+    {
+      "leading": 0,
+      "trailing": 0,
+      "count": 22168,
+      "refused": false
+    },
+    {
+      "leading": 5,
+      "trailing": 4,
+      "count": 3151,
+      "refused": true
+    },
+    {
+      "leading": 4,
+      "trailing": 5,
+      "count": 3098,
+      "refused": true
+    },
+    {
+      "leading": 1,
+      "trailing": 0,
+      "count": 1503,
+      "refused": false
+    },
+    {
+      "leading": 0,
+      "trailing": 1,
+      "count": 1268,
+      "refused": false
+    },
+    {
+      "leading": 4,
+      "trailing": 3,
+      "count": 668,
+      "refused": true
+    },
+    {
+      "leading": 4,
+      "trailing": 6,
+      "count": 208,
+      "refused": true
+    },
+    {
+      "leading": 5,
+      "trailing": 5,
+      "count": 196,
+      "refused": true
+    },
+    {
+      "leading": 6,
+      "trailing": 4,
+      "count": 164,
+      "refused": true
+    }
+  ],
+  "sensitivity": [
+    {
+      "name": "first2last2",
+      "label": "First 2 and last 2",
+      "pairedRefused": 59343,
+      "controlsFlagged": 100
+    },
+    {
+      "name": "first3last3",
+      "label": "First 3 and last 3 (the contract)",
+      "pairedRefused": 59272,
+      "controlsFlagged": 72
+    },
+    {
+      "name": "first4last4",
+      "label": "First 4 and last 4",
+      "pairedRefused": 58568,
+      "controlsFlagged": 9
+    },
+    {
+      "name": "first5last5",
+      "label": "First 5 and last 5",
+      "pairedRefused": 217,
+      "controlsFlagged": 0
+    },
+    {
+      "name": "last4only",
+      "label": "Last 4 only",
+      "pairedRefused": 58570,
+      "controlsFlagged": 80
+    },
+    {
+      "name": "first4only",
+      "label": "First 4 only",
+      "pairedRefused": 59343,
+      "controlsFlagged": 405
+    }
+  ],
+  "crossCheckAgreed": true,
+  "codeCommit": "c7bf1dab93cf1b2d979f905a5757aef346dd457d",
+  "ranAt": "2026-12-02T10:35:20.819Z"
 }

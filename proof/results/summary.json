@@ -1,0 +1,416 @@
+{
+  "ranAt": "2026-12-02T10:35:20.819Z",
+  "codeCommit": "c7bf1dab93cf1b2d979f905a5757aef346dd457d",
+  "rpc": [
+    "https://eth.drpc.org",
+    "https://rpc.mevblocker.io",
+    "https://eth-pokt.nodies.app",
+    "https://gateway.tenderly.co/public/mainnet"
+  ],
+  "crossCheck": {
+    "USDT": {
+      "agree": true,
+      "answered": 20,
+      "chunks": [
+        {
+          "range": [
+            26488894,
+            26488918
+          ],
+          "cached": 1491,
+          "byNode": {
+            "https://eth.drpc.org": 1491,
+            "https://rpc.mevblocker.io": 1491,
+            "https://eth-pokt.nodies.app": 1491,
+            "https://gateway.tenderly.co/public/mainnet": 1491
+          }
+        },
+        {
+          "range": [
+            26490394,
+            26490418
+          ],
+          "cached": 3218,
+          "byNode": {
+            "https://eth.drpc.org": 3218,
+            "https://rpc.mevblocker.io": 3218,
+            "https://eth-pokt.nodies.app": 3218,
+            "https://gateway.tenderly.co/public/mainnet": 3218
+          }
+        },
+        {
+          "range": [
+            26491894,
+            26491918
+          ],
+          "cached": 3189,
+          "byNode": {
+            "https://eth.drpc.org": 3189,
+            "https://rpc.mevblocker.io": 3189,
+            "https://eth-pokt.nodies.app": 3189,
+            "https://gateway.tenderly.co/public/mainnet": 3189
+          }
+        },
+        {
+          "range": [
+            26493394,
+            26493418
+          ],
+          "cached": 3234,
+          "byNode": {
+            "https://eth.drpc.org": 3234,
+            "https://rpc.mevblocker.io": 3234,
+            "https://eth-pokt.nodies.app": 3234,
+            "https://gateway.tenderly.co/public/mainnet": 3234
+          }
+        },
+        {
+          "range": [
+            26494894,
+            26494918
+          ],
+          "cached": 2932,
+          "byNode": {
+            "https://eth.drpc.org": 2932,
+            "https://rpc.mevblocker.io": 2932,
+            "https://eth-pokt.nodies.app": 2932,
+            "https://gateway.tenderly.co/public/mainnet": 2932
+          }
+        }
+      ]
+    },
+    "USDC": {
+      "agree": true,
+      "answered": 20,
+      "chunks": [
+        {
+          "range": [
+            26488894,
+            26488918
+          ],
+          "cached": 1221,
+          "byNode": {
+            "https://eth.drpc.org": 1221,
+            "https://rpc.mevblocker.io": 1221,
+            "https://eth-pokt.nodies.app": 1221,
+            "https://gateway.tenderly.co/public/mainnet": 1221
+          }
+        },
+        {
+          "range": [
+            26490394,
+            26490418
+          ],
+          "cached": 2435,
+          "byNode": {
+            "https://eth.drpc.org": 2435,
+            "https://rpc.mevblocker.io": 2435,
+            "https://eth-pokt.nodies.app": 2435,
+            "https://gateway.tenderly.co/public/mainnet": 2435
+          }
+        },
+        {
+          "range": [
+            26491894,
+            26491918
+          ],
+          "cached": 2856,
+          "byNode": {
+            "https://eth.drpc.org": 2856,
+            "https://rpc.mevblocker.io": 2856,
+            "https://eth-pokt.nodies.app": 2856,
+            "https://gateway.tenderly.co/public/mainnet": 2856
+          }
+        },
+        {
+          "range": [
+            26493394,
+            26493418
+          ],
+          "cached": 2360,
+          "byNode": {
+            "https://eth.drpc.org": 2360,
+            "https://rpc.mevblocker.io": 2360,
+            "https://eth-pokt.nodies.app": 2360,
+            "https://gateway.tenderly.co/public/mainnet": 2360
+          }
+        },
+        {
+          "range": [
+            26494894,
+            26494918
+          ],
+          "cached": 3076,
+          "byNode": {
+            "https://eth.drpc.org": 3076,
+            "https://rpc.mevblocker.io": 3076,
+            "https://eth-pokt.nodies.app": 3076,
+            "https://gateway.tenderly.co/public/mainnet": 3076
+          }
+        }
+      ]
+    }
+  },
+  "window": {
+    "startUtc": "2026-11-25T00:00:00.000Z",
+    "endUtc": "2026-11-26T00:00:00.000Z",
+    "bufferStart": 26488169,
+    "start": 26488469,
+    "end": 26495642,
+    "latest": 26540668
+  },
+  "counts": {
+    "USDT": {
+      "transfersFetched": 982457,
+      "transfersInWindow": 937886,
+      "zeroValueInWindow": 169487,
+      "zeroValueSenderUnknown": 0
+    },
+    "USDC": {
+      "transfersFetched": 775234,
+      "transfersInWindow": 739850,
+      "zeroValueInWindow": 98899,
+      "zeroValueSenderUnknown": 0
+    }
+  },
+  "attempts": 268287,
+  "attemptsByToken": {
+    "USDT": 169424,
+    "USDC": 98863
+  },
+  "victims": 143481,
+  "attackerSenders": 278,
+  "paired": 84581,
+  "unpaired": 183706,
+  "rule": "first 3 and last 3 hex characters",
+  "pairedRefused": 59272,
+  "pairedAllowed": 25309,
+  "matchDistribution": {
+    "4|4": 51722,
+    "5|4": 3151,
+    "0|0": 22168,
+    "4|3": 668,
+    "4|5": 3098,
+    "5|5": 196,
+    "6|4": 164,
+    "1|0": 1503,
+    "5|3": 33,
+    "0|1": 1268,
+    "0|3": 35,
+    "4|6": 208,
+    "4|2": 69,
+    "1|1": 88,
+    "2|0": 94,
+    "0|2": 68,
+    "6|3": 3,
+    "5|6": 11,
+    "0|4": 2,
+    "4|7": 5,
+    "1|2": 4,
+    "6|5": 8,
+    "1|3": 1,
+    "2|1": 6,
+    "7|4": 3,
+    "5|2": 2,
+    "8|5": 1,
+    "7|5": 1,
+    "3|0": 1
+  },
+  "sensitivity": {
+    "first2last2": {
+      "pairedRefused": 59343,
+      "distinctControlsFlagged": 100
+    },
+    "first3last3": {
+      "pairedRefused": 59272,
+      "distinctControlsFlagged": 72
+    },
+    "first4last4": {
+      "pairedRefused": 58568,
+      "distinctControlsFlagged": 9
+    },
+    "first5last5": {
+      "pairedRefused": 217,
+      "distinctControlsFlagged": 0
+    },
+    "last4only": {
+      "pairedRefused": 58570,
+      "distinctControlsFlagged": 80
+    },
+    "first4only": {
+      "pairedRefused": 59343,
+      "distinctControlsFlagged": 405
+    }
+  },
+  "controls": {
+    "consecutivePairs": 717874,
+    "distinctPairs": 522804,
+    "flagged": 72
+  },
+  "lossSearch": {
+    "USDT": {
+      "fromBlock": 26488169,
+      "toBlock": 26540668,
+      "transfersRead": 5523889,
+      "chunks": 1802,
+      "crossCheck": [
+        {
+          "range": [
+            26500143,
+            26500167
+          ],
+          "read": 2962,
+          "byNode": {
+            "https://eth.drpc.org": 2962,
+            "https://rpc.mevblocker.io": 2962,
+            "https://eth-pokt.nodies.app": 2962,
+            "https://gateway.tenderly.co/public/mainnet": 2962
+          }
+        },
+        {
+          "range": [
+            26509143,
+            26509167
+          ],
+          "read": 2508,
+          "byNode": {
+            "https://eth.drpc.org": 2508,
+            "https://rpc.mevblocker.io": 2508,
+            "https://eth-pokt.nodies.app": 2508,
+            "https://gateway.tenderly.co/public/mainnet": 2508
+          }
+        },
+        {
+          "range": [
+            26518168,
+            26518192
+          ],
+          "read": 1278,
+          "byNode": {
+            "https://eth.drpc.org": 1278,
+            "https://rpc.mevblocker.io": 1278,
+            "https://eth-pokt.nodies.app": 1278,
+            "https://gateway.tenderly.co/public/mainnet": 1278
+          }
+        },
+        {
+          "range": [
+            26527168,
+            26527192
+          ],
+          "read": 2708,
+          "byNode": {
+            "https://eth.drpc.org": 2708,
+            "https://rpc.mevblocker.io": 2708,
+            "https://eth-pokt.nodies.app": 2708,
+            "https://gateway.tenderly.co/public/mainnet": 2708
+          }
+        },
+        {
+          "range": [
+            26536168,
+            26536192
+          ],
+          "read": 2949,
+          "byNode": {
+            "https://eth.drpc.org": 2949,
+            "https://rpc.mevblocker.io": 2949,
+            "https://eth-pokt.nodies.app": 2949,
+            "https://gateway.tenderly.co/public/mainnet": 2949
+          }
+        }
+      ],
+      "crossCheckAgree": true
+    },
+    "USDC": {
+      "fromBlock": 26488169,
+      "toBlock": 26540668,
+      "transfersRead": 4475907,
+      "chunks": 1802,
+      "crossCheck": [
+        {
+          "range": [
+            26500143,
+            26500167
+          ],
+          "read": 2662,
+          "byNode": {
+            "https://eth.drpc.org": 2662,
+            "https://rpc.mevblocker.io": 2662,
+            "https://eth-pokt.nodies.app": 2662,
+            "https://gateway.tenderly.co/public/mainnet": 2662
+          }
+        },
+        {
+          "range": [
+            26509143,
+            26509167
+          ],
+          "read": 2323,
+          "byNode": {
+            "https://eth.drpc.org": 2323,
+            "https://rpc.mevblocker.io": 2323,
+            "https://eth-pokt.nodies.app": 2323,
+            "https://gateway.tenderly.co/public/mainnet": 2323
+          }
+        },
+        {
+          "range": [
+            26518168,
+            26518192
+          ],
+          "read": 1127,
+          "byNode": {
+            "https://eth.drpc.org": 1127,
+            "https://rpc.mevblocker.io": 1127,
+            "https://eth-pokt.nodies.app": 1127,
+            "https://gateway.tenderly.co/public/mainnet": 1127
+          }
+        },
+        {
+          "range": [
+            26527168,
+            26527192
+          ],
+          "read": 2038,
+          "byNode": {
+            "https://eth.drpc.org": 2038,
+            "https://rpc.mevblocker.io": 2038,
+            "https://eth-pokt.nodies.app": 2038,
+            "https://gateway.tenderly.co/public/mainnet": 2038
+          }
+        },
+        {
+          "range": [
+            26536168,
+            26536192
+          ],
+          "read": 2623,
+          "byNode": {
+            "https://eth.drpc.org": 2623,
+            "https://rpc.mevblocker.io": 2623,
+            "https://eth-pokt.nodies.app": 2623,
+            "https://gateway.tenderly.co/public/mainnet": 2623
+          }
+        }
+      ],
+      "crossCheckAgree": true
+    }
+  },
+  "losses": {
+    "count": 3383,
+    "victims": 32,
+    "totalUsd": 35261247.68,
+    "ofWhichPaired": 2492,
+    "pairedRefusedByRule": 1
+  },
+  "rpcCalls": 4024,
+  "rpcCallsByNode": {
+    "https://rpc.mevblocker.io": 943,
+    "https://eth.drpc.org": 1001,
+    "https://eth-pokt.nodies.app": 1000,
+    "https://gateway.tenderly.co/public/mainnet": 1000
+  },
+  "rpcThrottled": 0,
+  "seconds": 1911
+}

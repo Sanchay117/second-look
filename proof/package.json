@@ -9,6 +9,7 @@
     "scan": "node src/scan.ts",
     "report": "node src/report.ts",
     "onchain": "node src/onchain.ts",
+    "counterparties": "node src/counterparties.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

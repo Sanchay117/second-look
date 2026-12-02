@@ -9,6 +9,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { gunzipSync } from "node:zlib";
 import { createPublicClient, http, isAddress, parseAbi, type Address } from "viem";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -23,25 +24,32 @@ if (!contract || !isAddress(contract)) throw new Error("Set SECOND_LOOK to the d
 const abi = parseAbi(["function isLookAlike(address a, address b) pure returns (bool)"]);
 const client = createPublicClient({ transport: http(RPC, { timeout: 30_000, retryCount: 3 }) });
 
-interface Attempt {
-  planted: string;
-  imitated?: string;
-  refused?: boolean;
-}
 interface Flagged {
   r1: string;
   r2: string;
 }
 const read = <T>(name: string): T => JSON.parse(readFileSync(join(RESULTS, name), "utf8")) as T;
 
+/** The paired attempts as report.ts published them, so this runs from a fresh clone. */
+const csv = gunzipSync(readFileSync(join(RESULTS, "paired-attempts.csv.gz"))).toString("utf8").trim().split("\n");
+const header = csv[0].split(",");
+const col = (name: string) => {
+  const i = header.indexOf(name);
+  if (i < 0) throw new Error(`paired-attempts.csv.gz has no ${name} column`);
+  return i;
+};
+const [PLANTED, IMITATED, REFUSED] = [col("planted"), col("imitated"), col("refused")];
+
 const seen = new Set<string>();
 const pairs: { a: Address; b: Address; expected: boolean; kind: "attempt" | "control" }[] = [];
-for (const at of read<Attempt[]>("attempts.json")) {
-  if (!at.imitated) continue;
-  const key = `${at.planted}:${at.imitated}`;
+for (const line of csv.slice(1)) {
+  const cells = line.split(",");
+  const [planted, imitated] = [cells[PLANTED], cells[IMITATED]];
+  if (!imitated) continue;
+  const key = `${planted}:${imitated}`;
   if (seen.has(key)) continue;
   seen.add(key);
-  pairs.push({ a: at.planted as Address, b: at.imitated as Address, expected: Boolean(at.refused), kind: "attempt" });
+  pairs.push({ a: planted as Address, b: imitated as Address, expected: cells[REFUSED] === "true", kind: "attempt" });
 }
 for (const f of read<Flagged[]>("controls-flagged.json")) {
   const key = `${f.r2}:${f.r1}`;
