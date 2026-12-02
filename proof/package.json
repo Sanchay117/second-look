@@ -1,0 +1,21 @@
+{
+  "name": "proof",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "description": "Measures real address-poisoning attempts on Ethereum mainnet against Second Look's pre-registered rule.",
+  "scripts": {
+    "scan": "node src/scan.ts",
+    "report": "node src/report.ts",
+    "onchain": "node src/onchain.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "viem": "2.57.12"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "typescript": "5.9.3"
+  }
+}

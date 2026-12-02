@@ -1,0 +1,25 @@
+node_modules/
+.pnpm-store/
+
+# Foundry
+contracts/out/
+contracts/cache/
+contracts/broadcast/*/31337/
+contracts/broadcast/*/440050/
+
+# Next.js
+web/.next/
+web/out/
+web/next-env.d.ts
+*.tsbuildinfo
+
+# Secrets: never commit keys
+.env
+.env.*
+!.env.example
+
+# Raw chain data pulled by the scan (large; results are committed, raw logs are re-fetchable)
+proof/data/raw/
+
+.DS_Store
+.vercel
