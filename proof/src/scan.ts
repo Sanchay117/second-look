@@ -21,7 +21,7 @@ mkdirSync(RAW, { recursive: true });
 mkdirSync(OUT, { recursive: true });
 
 const RPC_URL = process.env.ETH_RPC ?? "https://ethereum-rpc.publicnode.com";
-const rpc = new Rpc(RPC_URL);
+const rpc = new Rpc(RPC_URL, Number(process.env.RPC_GAP_MS ?? 120));
 
 // ---- pre-registered parameters (PREREGISTERED.md) ----
 const WINDOW_START = Date.UTC(2026, 10, 25, 0, 0, 0) / 1000; // 25 Nov 2026 00:00 UTC
@@ -70,26 +70,50 @@ async function windowBlocks() {
   return out;
 }
 
+/**
+ * Exact timestamps for every block in [from, to] without fetching every block.
+ * Since the Merge, each block sits on a 12-second slot and a missed slot only widens the gap, so
+ * every gap is at least 12 seconds. If two blocks are exactly 12 x (distance) apart, every block
+ * between them is on consecutive slots and its timestamp follows. Otherwise split and look again.
+ */
 async function timestamps(from: number, to: number): Promise<Map<number, number>> {
   const file = join(RAW, `timestamps-${from}-${to}.json`);
-  let pairs = readJson<[number, number][]>(file);
-  if (!pairs) {
-    const nums = Array.from({ length: to - from + 1 }, (_, i) => from + i);
-    const chunks: number[][] = [];
-    for (let i = 0; i < nums.length; i += 100) chunks.push(nums.slice(i, i + 100));
-    const results = await pool(chunks, 4, async (chunk) => {
-      const res = await rpc.batch<{ number: string; timestamp: string }>(
-        chunk.map((n) => ({ method: "eth_getBlockByNumber", params: [hex(n), false] })),
-      );
-      return res.map((r, i) => {
-        if (!r.result) throw new Error(`block ${chunk[i]}: ${r.error}`);
-        return [chunk[i], Number(r.result.timestamp)] as [number, number];
-      });
+  const cached = readJson<[number, number][]>(file);
+  if (cached) return new Map(cached);
+  const known = new Map<number, number>();
+  const anchors: number[] = [];
+  for (let b = from; b < to; b += 64) anchors.push(b);
+  anchors.push(to);
+  const groups: number[][] = [];
+  for (let i = 0; i < anchors.length; i += 20) groups.push(anchors.slice(i, i + 20));
+  await pool(groups, 1, async (group) => {
+    const res = await rpc.batch<{ timestamp: string }>(
+      group.map((n) => ({ method: "eth_getBlockByNumber", params: [hex(n), false] })),
+    );
+    res.forEach((r, i) => {
+      if (!r.result) throw new Error(`block ${group[i]}: ${r.error}`);
+      known.set(group[i], Number(r.result.timestamp));
     });
-    pairs = results.flat();
-    writeFileSync(file, JSON.stringify(pairs));
-  }
-  return new Map(pairs);
+  });
+  let fetched = anchors.length;
+  const fill = async (a: number, b: number): Promise<void> => {
+    if (b - a <= 1) return;
+    const ta = known.get(a)!;
+    if (known.get(b)! - ta === 12 * (b - a)) {
+      for (let i = a + 1; i < b; i++) known.set(i, ta + 12 * (i - a));
+      return;
+    }
+    const mid = (a + b) >> 1;
+    known.set(mid, await rpc.blockTimestamp(mid));
+    fetched++;
+    await fill(a, mid);
+    await fill(mid, b);
+  };
+  const segments = anchors.slice(1).map((b, i) => [anchors[i], b] as [number, number]);
+  await pool(segments, 2, ([a, b]) => fill(a, b));
+  log(`timestamps: ${known.size} blocks from ${fetched} fetched`);
+  writeFileSync(file, JSON.stringify([...known]));
+  return known;
 }
 
 // ------------------------------------------------------------------ 2. transfers
@@ -136,17 +160,17 @@ async function senders(txs: string[], token: Token): Promise<Map<string, string>
   const cached = new Map(readJson<[string, string][]>(file) ?? []);
   const missing = txs.filter((t) => !cached.has(t));
   const chunks: string[][] = [];
-  for (let i = 0; i < missing.length; i += 50) chunks.push(missing.slice(i, i + 50));
+  for (let i = 0; i < missing.length; i += 20) chunks.push(missing.slice(i, i + 20));
   let done = 0;
-  await pool(chunks, 4, async (chunk) => {
+  await pool(chunks, 3, async (chunk) => {
     const res = await rpc.batch<{ from: string }>(
       chunk.map((h) => ({ method: "eth_getTransactionByHash", params: [h] })),
     );
     res.forEach((r, i) => {
       if (r.result?.from) cached.set(chunk[i], r.result.from.toLowerCase());
     });
-    if (++done % 40 === 0) {
-      log(`${token}: tx senders ${done}/${chunks.length}`);
+    if (++done % 50 === 0) {
+      log(`${token}: tx senders ${done}/${chunks.length} (throttled ${rpc.throttled})`);
       writeFileSync(file, JSON.stringify([...cached]));
     }
   });
@@ -309,9 +333,9 @@ async function main() {
     log(`loss search over ${pairs.length} victim/planted pairs`);
     const found: Loss[] = [];
     const groups: Attempt[][] = [];
-    for (let i = 0; i < pairs.length; i += 10) groups.push(pairs.slice(i, i + 10));
+    for (let i = 0; i < pairs.length; i += 5) groups.push(pairs.slice(i, i + 5));
     let done = 0;
-    await pool(groups, 3, async (group) => {
+    await pool(groups, 2, async (group) => {
       const res = await rpc.batch<RawLog[]>(
         group.map((a) => ({
           method: "eth_getLogs",
@@ -357,10 +381,13 @@ async function main() {
       if (++done % 50 === 0) log(`loss search ${done}/${groups.length}`);
     });
     // Timestamps for loss blocks.
-    const res = await rpc.batch<{ timestamp: string }>(
-      found.map((f) => ({ method: "eth_getBlockByNumber", params: [hex(f.block), false] })),
-    );
-    res.forEach((r, i) => (found[i].ts = r.result ? Number(r.result.timestamp) : undefined));
+    for (let i = 0; i < found.length; i += 20) {
+      const part = found.slice(i, i + 20);
+      const res = await rpc.batch<{ timestamp: string }>(
+        part.map((f) => ({ method: "eth_getBlockByNumber", params: [hex(f.block), false] })),
+      );
+      res.forEach((r, j) => (part[j].ts = r.result ? Number(r.result.timestamp) : undefined));
+    }
     losses = found.sort((x, y) => y.amountUsd - x.amountUsd);
     writeFileSync(lossesFile, JSON.stringify(losses));
   }
@@ -413,6 +440,7 @@ async function main() {
       pairedRefusedByRule: losses.filter((l) => l.refusedByRule).length,
     },
     rpcCalls: rpc.calls,
+    rpcThrottled: rpc.throttled,
     seconds: Math.round((Date.now() - t0) / 1000),
   };
   writeFileSync(join(OUT, "summary.json"), JSON.stringify(summary, null, 2) + "\n");

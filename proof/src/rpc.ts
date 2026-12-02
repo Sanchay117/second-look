@@ -16,16 +16,31 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export class Rpc {
   private id = 0;
+  private nextSlot = 0;
   calls = 0;
+  throttled = 0;
   readonly url: string;
+  /** Minimum gap between request starts. Free public nodes rate-limit bursts. */
+  readonly gapMs: number;
 
-  constructor(url: string) {
+  constructor(url: string, gapMs = 120) {
     this.url = url;
+    this.gapMs = gapMs;
+  }
+
+  /** Spaces request starts at least `gapMs` apart, across all callers. */
+  private async turn(): Promise<void> {
+    const now = Date.now();
+    const at = Math.max(now, this.nextSlot);
+    this.nextSlot = at + this.gapMs;
+    if (at > now) await sleep(at - now);
   }
 
   private async post(body: unknown): Promise<unknown> {
-    let wait = 500;
+    let wait = 1_000;
     for (let attempt = 0; ; attempt++) {
+      await this.turn();
+      let retryAfter = 0;
       try {
         const res = await fetch(this.url, {
           method: "POST",
@@ -34,12 +49,16 @@ export class Rpc {
           signal: AbortSignal.timeout(60_000),
         });
         this.calls++;
-        if (res.status === 429 || res.status >= 500) throw new Error(`HTTP ${res.status}`);
+        if (res.status === 429 || res.status >= 500) {
+          if (res.status === 429) this.throttled++;
+          retryAfter = Number(res.headers.get("retry-after") ?? 0) * 1_000;
+          throw new Error(`HTTP ${res.status}`);
+        }
         return await res.json();
       } catch (e) {
-        if (attempt >= 7) throw e;
-        await sleep(wait);
-        wait = Math.min(wait * 2, 15_000);
+        if (attempt >= 14) throw e;
+        await sleep(Math.max(wait, retryAfter));
+        wait = Math.min(wait * 2, 60_000);
       }
     }
   }
@@ -78,10 +97,14 @@ export class Rpc {
     return Number(b.timestamp);
   }
 
-  /** First block with timestamp >= ts. */
+  /** First block with timestamp >= ts. Starts from a 12-second-slot estimate, since nodes prune old history. */
   async blockAtOrAfter(ts: number, latest: number): Promise<number> {
-    let lo = 0;
-    let hi = latest;
+    const latestTs = await this.blockTimestamp(latest);
+    const est = latest - Math.floor((latestTs - ts) / 12);
+    let lo = Math.max(0, est - 2_000);
+    let hi = Math.min(latest, est + 2_000);
+    while (lo > 0 && (await this.blockTimestamp(lo)) >= ts) lo = Math.max(0, lo - 20_000);
+    while (hi < latest && (await this.blockTimestamp(hi)) < ts) hi = Math.min(latest, hi + 20_000);
     while (lo < hi) {
       const mid = Math.floor((lo + hi) / 2);
       if ((await this.blockTimestamp(mid)) < ts) lo = mid + 1;
