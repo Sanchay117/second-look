@@ -113,6 +113,8 @@ Scored 1 to 10 on the seven criteria in order (UX, Demo, Docs, Originality, Plat
 - **Float budget:** each full run costs the system about 0.10 tUSD8 (the visitor keeps 0.10 of the 0.30 drip; Kemi's 0.20 is recycled to the relayer when it runs low) and about 0.003 tQDAY. About 4.7 tUSD8 in the system covers roughly 45 full runs, fewer if visitors fund and leave (0.30 each). Top up before posting publicly.
 - **3 Dec, preview and judge fixes live:** pushed 9419a7f to 4619266. Link preview (`opengraph-image.png`, `twitter-image.png`, 1200x630, alt text), `/favicon.ico` and the absolute og:image URL all serve on live; `/og-card` is a 404 there. Fresh full `/try` run at 375 px on live passed all eight steps: step II shows DONE at once, the refusal names the 3-or-more rule, the agent's reply has no hash and says "My key can pay 0.10 tUSD8 more today" (key panel agrees: left 0.10, expires Fri 11:57), only the pressed agent button spins, the page stays 375 px wide with the email open, and a reload keeps all 9 step labels, the 14-line record, the chat and the history labels. No failed requests on a fresh load. After the judge run and this one: relayer 0.967 tQDAY and 3.8 tUSD8, Kemi 0.8 tUSD8 (recycled when the relayer runs low), so 4.6 tUSD8 in the system, about 40 full runs.
 
+- **3 Dec, v2 (cards, paying by address, x402-style invoices, gasless payroll):** the user asked for the five improvements after judge test 1. Contract adds `addPayeeWithCard`, `payTo`, `lookUp`, `payMany`, `payManyWithAuthorization`, `agentPayTo(BySig)` and `NotSaved` (41 unit + 5 fork tests). Deployed `0x1562C19DbD2fBEa06a6472C1c5491e8097da726E`, block 4,767,906, tx 0xcba1fd31…e81b49, source verified. `/try` is now seven steps: save Kemi and Ravi from their cards, one-signature gasless payroll (relayer pays gas), plant, paste-and-pay REFUSED (`payTo`), grant, agent pays invoice links (402, pay through the book, retry with X-PAYMENT, 200), forged invoice and over-cap attempts REFUSED, revoke. Ravi's key is derived from AGENT_SEED, so no new Vercel env var; the book address is a default in `env.ts`. Full local run against Aevum passed every step, plus the x402 loop on Aevum (402, paid 0x16a3d2e3…, retry 200 with X-PAYMENT-RESPONSE). The model loop with `pay_invoice` is untested until it's live (no Claude key locally). README pitch, "Where it goes", agent, API and a real roadmap and business model section answer judge 1's utility point. The demo film shows v1's flow (save, confirm, approve and pay); re-film the changed steps before uploading.
+
 ## Deploy checklist
 1. ~~Fund deployer and relayer~~ (done 2 Dec, Discord faucet to the relayer, 0.01 tQDAY moved to the deployer).
 2. ~~`make deploy-aevum`~~ (done).
@@ -132,14 +134,15 @@ Scored 1 to 10 on the seven criteria in order (UX, Demo, Docs, Originality, Plat
 - "First 3 and last 3" vs the refusal's "first 4 and last 4" read as a contradiction → the refusal adds "Second Look refuses a match of 3 or more at both ends."
 - Proof paragraph read as circular (59,272 is the count the rule refuses; the 70.1% was left out) and the 61,411 agreement as padding → rewritten to lead with 84,581 attempts, the 70.1%, what the rest are, and why saved payees cover them; 61,411 stays in the evidence section only.
 - "No app can skip it" and the EIP-3009 claim overstated → scoped to payments made through Second Look; EIP-3009 marked as tested on a fork, not shown in the demo.
-- Not fixed, by choice: utility 6 ("the real attack is pasting into a normal wallet"): a pitch and roadmap answer for stage 6, not code. The 1864 section on the landing page stays. The README video link waits for the video.
+- Utility 6 ("the real attack is pasting into a normal wallet") → answered in v2 with code and pitch: `lookUp` (one free read for any wallet's send screen) and `payTo` (paste and pay, checked on chain, shown in step IV), plus the README's "Where it goes" and roadmap. Re-test with a blind judge.
+- Not fixed, by choice: The 1864 section on the landing page stays. The README video link waits for the video.
 - Earlier fix the same day: step II's DONE label lagged because the page re-read the chain before Kemi's block → the confirm step now waits for its receipt block → live: yes (3 Dec).
 
 ## Links
 - Live (no sign-up): https://second-look-ashen.vercel.app/try
 - Video:
 - Code: https://github.com/Sanchay117/second-look
-- Contract: https://explorer-test.qday.info/address/0x07c82FE25595f6793Af5e4145f060b7AeAa06b38
+- Contract: https://explorer-test.qday.info/address/0x1562C19DbD2fBEa06a6472C1c5491e8097da726E (v1: 0x07c82FE25595f6793Af5e4145f060b7AeAa06b38)
 - Social post:
 
 ## Retro (after results)
