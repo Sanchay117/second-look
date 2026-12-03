@@ -220,6 +220,8 @@ export function TryDesk({ book: BOOK, kemi: KEMI }: { book: Address; kemi: Addre
         status: "done",
         message: r.already ? "Kemi had already confirmed. She can be paid now." : "Kemi confirmed from her own address. She can be paid now.",
         txs: r.hash ? [{ label: "Kemi confirms", hash: r.hash }] : [],
+        // Read the book at Kemi's block, so the step shows as done straight away.
+        block: r.hash ? await receiptBlock(r.hash as `0x${string}`) : undefined,
       };
     });
 
