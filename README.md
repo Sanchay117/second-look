@@ -13,15 +13,15 @@ A payee book on QDay's Aevum testnet that refuses look-alike addresses, for peop
 2. Try to save a look-alike and the contract refuses it on chain, naming the payee it mimics.
 3. Give your AI agent a key that can pay saved names only, up to a cap per payment and per day, until it expires or you revoke it. Whatever a forwarded email says, it can't pay a new address.
 
-**Why it's built on Aevum.** The check runs inside the same contract call that moves tUSD8, so no app, agent or injected prompt can skip it. Agent keys, caps, expiry and revocation live in the contract, as QDay's starter kit advises while smart accounts and ERC-8004 aren't open for this challenge. tUSD8's EIP-3009 lets a relayer submit a payment it can't redirect. And tUSD8, like USDT and USDC, lets anyone move zero tokens out of any wallet, so the demo plants a real look-alike in a real history.
+**Why it's built on Aevum.** For any payment made through Second Look, the check runs inside the same contract call that moves tUSD8, so no app, agent or injected prompt can skip it. Agent keys, caps, expiry and revocation live in the contract, as QDay's starter kit advises while smart accounts and ERC-8004 aren't open for this challenge. The contract also accepts tUSD8's EIP-3009 authorizations, so a relayer can submit a payment it can't redirect (covered by fork tests against the real tUSD8; the demo uses plain approve and pay). And tUSD8, like USDT and USDC, lets anyone move zero tokens out of any wallet, so the demo plants a real look-alike in a real history.
 
-**Proof.** Before writing the demo, we committed the rule and the answers we expected, then measured one day of real poisoning on Ethereum mainnet (25 Nov 2026). Seventeen addresses planted 59,272 look-alikes of payees that 36,976 wallets had just paid, a median of 13 minutes after the real payment. Nearly all copy four characters at each end; the rule refuses from three, and the contract's own `isLookAlike` agrees with the analysis on all 61,411 distinct pairs, called on the live contract on Aevum testnet. Among 522,804 pairs of ordinary payments, it flagged 72, and 68 of those came from three wallets paying runs of look-alikes. Not everything matched what we expected; [the evidence page](https://second-look-ashen.vercel.app/proof) says where. In the demo, every step is an Aevum testnet transaction with an explorer link.
+**Proof.** Before writing the demo, we committed the rule and what we expected, then measured one day of real poisoning on Ethereum mainnet (25 Nov 2026). 84,581 planted transfers landed within an hour of a real USDT or USDC payment by the same wallet. We expected the rule to refuse all of them. It refuses 59,272 (70.1%), which copy at least the first 3 and last 3 characters of the payee just paid; 51,722 copy exactly 4 and 4. Nearly all the rest share nothing with that payee, and in a random sample of 100 of them, 62 copy a different payee the wallet paid that day. Second Look checks a new address against every saved payee, so it would refuse those too once that payee is saved. Among 522,804 pairs of ordinary payments, the rule flagged 72, and 68 of those came from three wallets paying runs of look-alikes. [The evidence page](https://second-look-ashen.vercel.app/proof) has the method and what didn't match. In the demo, every step is an Aevum testnet transaction with an explorer link.
 
 ---
 
 ## Contents
 
-- [Try it in three minutes](#try-it-in-three-minutes)
+- [Try it in about four minutes](#try-it-in-about-four-minutes)
 - [Architecture](#architecture)
 - [The contract](#the-contract)
 - [The agent](#the-agent)
@@ -34,7 +34,7 @@ A payee book on QDay's Aevum testnet that refuses look-alike addresses, for peop
 - [Roadmap and business model](#roadmap-and-business-model)
 - [Credits](#credits)
 
-## Try it in three minutes
+## Try it in about four minutes
 
 Open [/try](https://second-look-ashen.vercel.app/try). No wallet, no sign-up: the page makes a demo key in your browser and funds it with test tokens. Kemi is a sample payee, not a real person. Every step below is an Aevum testnet transaction with an explorer link.
 
@@ -45,12 +45,12 @@ Open [/try](https://second-look-ashen.vercel.app/try). No wallet, no sign-up: th
 | II | Kemi confirms it's her | Kemi's own key calls `confirm`, so she can be paid now |
 | III | Pay Kemi 0.10 tUSD8 | `approve`, then `pay(id, 0.10, "November invoice")` |
 | IV | A scammer writes in your history | The poisoner calls tUSD8's `transferFrom(you, 0xE4bd…B722, 0)`: a payment you never made, to a look-alike, now tops your history |
-| V | Copy the latest line and pay it | **Refused**: "this looks like Kemi but isn't. The first 4 and last 4 characters match Kemi's; the middle doesn't." A failed transaction you can open |
+| V | Copy the latest line and pay it | **Refused**: "this looks like Kemi but isn't. The first 4 and last 4 characters match Kemi's; the middle doesn't. Second Look refuses a match of 3 or more at both ends." A failed transaction you can open |
 | VI | Give your AI agent a key | `setAgent(agent, 0.10 per payment, 0.20 per day, 24 hours)` and `approve(0.20)` |
 | VII | Ask the agent | Claude pays Kemi from a plain request and declines a forwarded "new wallet" email. Then the agent's key tries 0.50 tUSD8 anyway: **refused**, over its limit of 0.10 per payment |
 | VIII | Revoke the key | `revokeAgent(agent)`. The agent's next payment is **refused**: the owner revoked this key |
 
-Reload the page and the book comes back from the chain. "Start over" makes a new demo key.
+Reload the page and the book comes back from the chain; this browser also keeps what each step said and linked. "Start over" makes a new demo key.
 
 ## Architecture
 
@@ -143,7 +143,7 @@ The refusals the demo shows, in the words the site uses:
 
 | Error | Stamp | Message |
 |---|---|---|
-| `LookAlike(savedId, saved)` | LOOK-ALIKE | "Refused: this looks like Kemi (0xE4bd…B722) but isn't. The first 4 and last 4 characters match Kemi's; the middle doesn't." |
+| `LookAlike(savedId, saved)` | LOOK-ALIKE | "Refused: this looks like Kemi (0xE4bd…B722) but isn't. The first 4 and last 4 characters match Kemi's; the middle doesn't. Second Look refuses a match of 3 or more at both ends." |
 | `NotActiveYet(id, activeAt)` | NOT YET | "Kemi can be paid from (time). New payees wait a day unless they confirm from their own address." |
 | `OverPaymentCap(cap)` | OVER LIMIT | "Refused: over this agent's limit of 0.10 tUSD8 per payment." |
 | `OverDailyCap(left)` | DAILY LIMIT | "Refused: over this agent's daily limit." |

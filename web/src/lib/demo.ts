@@ -64,8 +64,34 @@ export function forgetBurner() {
   try {
     localStorage.removeItem(KEY);
     localStorage.removeItem(SINCE);
+    localStorage.removeItem(RUN);
   } catch {
     // Nothing to forget.
+  }
+}
+
+const RUN = `second-look:${chain.id}:run`;
+
+/**
+ * What the page said at each step (messages, transaction links, the agent chat), so a reload keeps
+ * the record. The chain is still the source of truth for the book, the key and the history.
+ */
+export function loadRun<T>(owner: Address): T | null {
+  try {
+    const raw = localStorage.getItem(RUN);
+    if (!raw) return null;
+    const saved = JSON.parse(raw) as { owner?: string; run?: T };
+    return saved.owner?.toLowerCase() === owner.toLowerCase() && saved.run ? saved.run : null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveRun(owner: Address, run: unknown) {
+  try {
+    localStorage.setItem(RUN, JSON.stringify({ owner, run }));
+  } catch {
+    // Not needed for the demo to work.
   }
 }
 

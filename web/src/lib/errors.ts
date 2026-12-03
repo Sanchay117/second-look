@@ -37,7 +37,9 @@ export function refusalOf(error: unknown, ctx: ExplainContext = {}): Refusal | u
       const saved = String(args[1]);
       const who = payee(args[0]);
       const m = ctx.candidate ? matchLengths(ctx.candidate, saved) : undefined;
-      const detail = m ? `The first ${m.leading} and last ${m.trailing} characters match ${who}'s; the middle doesn't.` : "";
+      const detail = m
+        ? `The first ${m.leading} and last ${m.trailing} characters match ${who}'s; the middle doesn't. Second Look refuses a match of 3 or more at both ends.`
+        : "";
       return { code: name, message: `Refused: this looks like ${who} (${shortAddress(saved)}) but isn't. ${detail}`.trim() };
     }
     case "AlreadySaved":

@@ -808,6 +808,7 @@ code,
   border: 1px solid var(--rule);
   background: rgb(236 235 224 / 0.7);
   font-size: 0.97rem;
+  overflow-wrap: anywhere;
 }
 
 .result-ok {
@@ -953,6 +954,7 @@ code,
 
 .chat {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 10px;
   margin-top: 10px;
 }
@@ -971,9 +973,12 @@ code,
 }
 
 .bubble {
+  min-width: 0;
   padding: 12px 14px;
   border: 1px solid var(--rule);
   background: rgb(236 235 224 / 0.75);
+  /* A hash or address must wrap, never widen the page on a phone. */
+  overflow-wrap: anywhere;
 }
 
 .bubble-who {
@@ -989,6 +994,7 @@ code,
   font-family: var(--font-data);
   font-size: 0.8rem;
   white-space: pre-wrap;
+  overflow-wrap: anywhere;
   padding: 12px 14px;
   border: 1px dashed var(--rule-strong);
   background: rgb(236 235 224 / 0.7);

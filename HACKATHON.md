@@ -120,7 +120,19 @@ Scored 1 to 10 on the seven criteria in order (UX, Demo, Docs, Originality, Plat
 5. README: ‹VIDEO› is the only placeholder left.
 
 ## Judge-test findings
-- [finding] → [fix] → [re-tested on live: yes/no]
+**Blind judge 1 (3 Dec, fresh subagent, phone width, README top as the form text, no video):** scores UX 7, demo 8, docs 9, innovation 7, technical 8, utility 6, safety 9. Finished all eight steps, including its own request (two payments in one ask: paid once, then stopped at the daily cap). Its top ask: the video. First three lines read correctly: stops address poisoning, for people paying in stablecoins and their agents.
+- Step VII at 375 px: opening "The email" widened the page to 393 px, and the agent's reply printed a 66-character hash that pushed it to 650 px → email, bubbles and results wrap (`overflow-wrap: anywhere`, chat grid `minmax(0, 1fr)`); the agent is told not to write hashes, and its tool results no longer contain them → re-tested on live: no (checked locally at 375 px: 375 px wide with the email open and a full hash in a bubble).
+- Agent replies landed below the text box with no scroll → replies render right under the buttons, and the latest turn scrolls into view → live: no.
+- Spinner showed on "Pay Kemi" when the email was forwarded → each agent button tracks its own busy state → live: no.
+- Agent said "you can pay 0.10 more today" and got the amount left wrong → the system prompt says the limits are the key's, and each pay result states what the key can still pay today, worked out on the server → live: no.
+- Key panel "Expires 11:42" had no day → shows the weekday, like step II → live: no.
+- After a reload, tx links, the step V refusal, the record and the history labels were gone → this browser keeps each step's result and the chat in localStorage per test wallet → live: no.
+- "About two minutes" took 4 to 5 → copy says about four minutes (landing, /try, README).
+- "First 3 and last 3" vs the refusal's "first 4 and last 4" read as a contradiction → the refusal adds "Second Look refuses a match of 3 or more at both ends."
+- Proof paragraph read as circular (59,272 is the count the rule refuses; the 70.1% was left out) and the 61,411 agreement as padding → rewritten to lead with 84,581 attempts, the 70.1%, what the rest are, and why saved payees cover them; 61,411 stays in the evidence section only.
+- "No app can skip it" and the EIP-3009 claim overstated → scoped to payments made through Second Look; EIP-3009 marked as tested on a fork, not shown in the demo.
+- Not fixed, by choice: utility 6 ("the real attack is pasting into a normal wallet"): a pitch and roadmap answer for stage 6, not code. The 1864 section on the landing page stays. The README video link waits for the video.
+- Earlier fix the same day: step II's DONE label lagged because the page re-read the chain before Kemi's block → the confirm step now waits for its receipt block → live: no.
 
 ## Links
 - Live (no sign-up): https://second-look-ashen.vercel.app/try

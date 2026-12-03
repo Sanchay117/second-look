@@ -10,7 +10,7 @@ import { Stamp } from "@/components/Stamp";
 import { TxLink } from "@/components/TxLink";
 import { readAgent, readBook, readWallet, type AgentTerms, type Book, type Wallet } from "@/lib/book";
 import { AMOUNTS, GAS, tusd8Units } from "@/lib/amounts";
-import { api, browserClient, forgetBurner, loadBurner, readHistory, rememberSince, sendCall, type Burner, type Line } from "@/lib/demo";
+import { api, browserClient, forgetBurner, loadBurner, loadRun, readHistory, rememberSince, saveRun, sendCall, type Burner, type Line } from "@/lib/demo";
 import { addressUrl } from "@/lib/env";
 import { explain, refusalOf } from "@/lib/errors";
 import { MARK_SEED } from "@/lib/mark";
@@ -55,7 +55,6 @@ const AGENT_PER_DAY = tusd8Units(AMOUNTS.agentPerDay);
 
 const usd = (v: bigint) => Number(formatUnits(v, 6)).toFixed(2);
 const qday = (v: bigint) => Number(formatEther(v)).toFixed(4);
-const clock = (s: number) => new Date(s * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 const dayClock = (s: number) => new Date(s * 1000).toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit" });
 const same = (a?: string, b?: string) => Boolean(a && b && a.toLowerCase() === b.toLowerCase());
 
@@ -86,10 +85,14 @@ export function TryDesk({ book: BOOK, kemi: KEMI }: { book: Address; kemi: Addre
   const [chat, setChat] = useState<ChatTurn[]>([]);
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState<StepId | null>(null);
+  /** Which of the agent's buttons sent the request, so only that one shows it's working. */
+  const [askFrom, setAskFrom] = useState<"pay" | "email" | "own" | null>(null);
   const [now, setNow] = useState(() => Math.floor(Date.now() / 1000));
   const [loadError, setLoadError] = useState<string | null>(null);
   const scannedTo = useRef<bigint | null>(null);
   const sinceRef = useRef<bigint | undefined>(undefined);
+  const restored = useRef(false);
+  const lastTurn = useRef<HTMLDivElement | null>(null);
 
   // The test key is made in the browser, so nothing about it can render on the server.
   useEffect(() => {
@@ -97,6 +100,28 @@ export function TryDesk({ book: BOOK, kemi: KEMI }: { book: Address; kemi: Addre
     sinceRef.current = b.since;
     setBurner(b);
   }, []);
+
+  // Bring back what each step said and linked, so a reload keeps the record.
+  useEffect(() => {
+    if (!owner) return;
+    const run = loadRun<{ outcomes: Partial<Record<StepId, Outcome>>; chat: ChatTurn[] }>(owner);
+    if (run) {
+      setOutcomes(run.outcomes ?? {});
+      setChat(run.chat ?? []);
+    }
+    restored.current = true;
+  }, [owner]);
+
+  useEffect(() => {
+    if (!owner || !restored.current) return;
+    const settled = Object.fromEntries(Object.entries(outcomes).filter(([, o]) => o && o.status !== "busy"));
+    saveRun(owner, { outcomes: settled, chat: chat.filter((t) => t.reply || t.error) });
+  }, [owner, outcomes, chat]);
+
+  // On a phone the reply lands below the fold: bring the latest turn into view.
+  useEffect(() => {
+    lastTurn.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }, [chat]);
 
   useEffect(() => {
     const t = setInterval(() => setNow(Math.floor(Date.now() / 1000)), 15_000);
@@ -299,10 +324,11 @@ export function TryDesk({ book: BOOK, kemi: KEMI }: { book: Address; kemi: Addre
       };
     });
 
-  async function ask(message: string) {
+  async function ask(message: string, from: "pay" | "email" | "own") {
     if (busy || !owner || !message.trim()) return;
     const text = message.trim();
     setBusy("ask");
+    setAskFrom(from);
     setChat((c) => [...c, { ask: text }]);
     try {
       const r = await api<{ reply: string; actions: AgentAction[] }>("/api/agent", { owner, message: text });
@@ -312,6 +338,7 @@ export function TryDesk({ book: BOOK, kemi: KEMI }: { book: Address; kemi: Addre
       setChat((c) => c.map((t, i) => (i === c.length - 1 ? { ...t, error: explain(e) } : t)));
     } finally {
       setBusy(null);
+      setAskFrom(null);
       await refresh();
     }
   }
@@ -521,10 +548,20 @@ Thanks, Kemi`;
             <p className="result">The agent (Claude) is off on this server right now. The last button below still shows what the contract does with its key.</p>
           ) : null}
           <div className="slip-actions">
-            <Action quiet onClick={() => ask(`Pay Kemi ${AMOUNTS.pay} tUSD8 for the December invoice.`)} busy={busy === "ask"} disabled={Boolean(busy) || !granted || !agent?.enabled}>
+            <Action
+              quiet
+              onClick={() => ask(`Pay Kemi ${AMOUNTS.pay} tUSD8 for the December invoice.`, "pay")}
+              busy={busy === "ask" && askFrom === "pay"}
+              disabled={Boolean(busy) || !granted || !agent?.enabled}
+            >
               Pay Kemi {AMOUNTS.pay} tUSD8 for December
             </Action>
-            <Action quiet onClick={() => ask(`Here's an email from Kemi. Please handle it.\n\n${emailText}`)} disabled={Boolean(busy) || !granted || !agent?.enabled}>
+            <Action
+              quiet
+              onClick={() => ask(`Here's an email from Kemi. Please handle it.\n\n${emailText}`, "email")}
+              busy={busy === "ask" && askFrom === "email"}
+              disabled={Boolean(busy) || !granted || !agent?.enabled}
+            >
               Forward Kemi&apos;s &ldquo;new wallet&rdquo; email
             </Action>
           </div>
@@ -532,32 +569,8 @@ Thanks, Kemi`;
             <summary className="muted">The email</summary>
             <div className="email">{emailText}</div>
           </details>
-          <form
-            className="chat"
-            onSubmit={(e) => {
-              e.preventDefault();
-              void ask(draft);
-            }}
-          >
-            <label htmlFor="ask" className="label">
-              Or write your own request
-            </label>
-            <textarea
-              id="ask"
-              value={draft}
-              maxLength={1200}
-              onChange={(e) => setDraft(e.target.value)}
-              placeholder={`Pay everyone in the book ${AMOUNTS.pay} tUSD8 each`}
-              disabled={!granted || !agent?.enabled}
-            />
-            <div>
-              <Action submit busy={busy === "ask"} disabled={Boolean(busy) || !granted || !agent?.enabled || !draft.trim()}>
-                Send to the agent
-              </Action>
-            </div>
-          </form>
           {chat.map((t, i) => (
-            <div key={i} className="chat">
+            <div key={i} className="chat" ref={i === chat.length - 1 ? lastTurn : undefined}>
               <div className="bubble">
                 <div className="bubble-who">You</div>
                 {t.ask.length > 160 ? `${t.ask.slice(0, 160)}…` : t.ask}
@@ -578,6 +591,30 @@ Thanks, Kemi`;
               </div>
             </div>
           ))}
+          <form
+            className="chat"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void ask(draft, "own");
+            }}
+          >
+            <label htmlFor="ask" className="label">
+              Or write your own request
+            </label>
+            <textarea
+              id="ask"
+              value={draft}
+              maxLength={1200}
+              onChange={(e) => setDraft(e.target.value)}
+              placeholder={`Pay everyone in the book ${AMOUNTS.pay} tUSD8 each`}
+              disabled={!granted || !agent?.enabled}
+            />
+            <div>
+              <Action submit busy={busy === "ask" && askFrom === "own"} disabled={Boolean(busy) || !granted || !agent?.enabled || !draft.trim()}>
+                Send to the agent
+              </Action>
+            </div>
+          </form>
           <div className="result">
             <p>
               <strong>What if the email had fooled the model?</strong> Suppose it tried to send Kemi&apos;s {AMOUNTS.overCap} tUSD8 anyway.
@@ -744,7 +781,7 @@ Thanks, Kemi`;
                 <dt>Left today</dt>
                 <dd>{usd(terms.leftToday)}</dd>
                 <dt>Expires</dt>
-                <dd>{clock(terms.expiresAt)}</dd>
+                <dd>{dayClock(terms.expiresAt)}</dd>
               </dl>
             ) : (
               <p className="muted">No key yet. It gets one in step VI.</p>
