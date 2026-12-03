@@ -6,12 +6,12 @@ import { isLocal } from "./env";
  * and the relayer takes back what demo books pay Kemi (see ensureFloat in lib/server/chain.ts).
  */
 export const AMOUNTS = {
-  /** What each new demo book is funded with: one payment by you, two by the agent. */
+  /** What each new demo book is funded with: a payroll of two, then up to the agent's daily cap. */
   drip: "0.30",
   /** A book holding less than this gets topped up. */
   dripBelow: "0.20",
-  /** What you pay Kemi yourself. */
-  pay: "0.10",
+  /** Each line of the payroll (Kemi and Ravi), and each invoice the agent pays. */
+  pay: "0.05",
   /** The agent key's caps. You approve exactly the daily cap for it. */
   agentPerPayment: "0.10",
   agentPerDay: "0.20",

@@ -9,8 +9,8 @@ import {
   type PrivateKeyAccount,
 } from "viem";
 import { generatePrivateKey } from "viem/accounts";
-import { erc20Abi, TUSD8_ADDRESS } from "@aevum-kit/aevum";
-import { chain } from "./env";
+import { erc20Abi, secondLookAbi, TUSD8_ADDRESS } from "@aevum-kit/aevum";
+import { BOOK, chain } from "./env";
 import { isRevert } from "./errors";
 
 /**
@@ -70,7 +70,8 @@ export function forgetBurner() {
   }
 }
 
-const RUN = `second-look:${chain.id}:run`;
+// Keyed by the book too, so a redeploy starts a fresh record instead of showing steps from the old one.
+const RUN = `second-look:${chain.id}:${BOOK?.toLowerCase() ?? "none"}:run`;
 
 /**
  * What the page said at each step (messages, transaction links, the agent chat), so a reload keeps
@@ -139,33 +140,47 @@ export interface Line {
   from: Address;
   to: Address;
   value: bigint;
+  /** Paid through the book with a signature (gasless): the money passed through the contract on its way. */
+  viaBook?: boolean;
 }
 
 const transfer = getAbiItem({ abi: erc20Abi, name: "Transfer" });
+const paidEvent = getAbiItem({ abi: secondLookAbi, name: "Paid" });
 const STEP = 1000n; // Aevum's getLogs limit
 const MAX_LOOKBACK = 20_000n; // about five and a half hours of Aevum blocks
 
 /**
  * tUSD8 transfers from and to `owner` in blocks (from, to], newest first. This is the same list a
- * wallet's history shows, including lines the owner never sent.
+ * wallet's history shows, including lines the owner never sent. A gasless payment moves the money
+ * through the book (you → book → payee), so it is shown the way a wallet that decodes it would: as a
+ * payment to each payee, marked as via the book.
  */
-export async function readHistory(owner: Address, from: bigint, to: bigint): Promise<Line[]> {
+export async function readHistory(owner: Address, book: Address, from: bigint, to: bigint): Promise<Line[]> {
   const start = to - from > MAX_LOOKBACK ? to - MAX_LOOKBACK : from + 1n;
   const out: Line[] = [];
   for (let a = start; a <= to; a += STEP) {
     const b = a + STEP - 1n > to ? to : a + STEP - 1n;
-    const [sent, received] = await Promise.all([
+    const [sent, received, paid] = await Promise.all([
       browserClient.getLogs({ address: TUSD8_ADDRESS, event: transfer, args: { from: owner }, fromBlock: a, toBlock: b }),
       browserClient.getLogs({ address: TUSD8_ADDRESS, event: transfer, args: { to: owner }, fromBlock: a, toBlock: b }),
+      browserClient.getLogs({ address: book, event: paidEvent, args: { owner }, fromBlock: a, toBlock: b }),
     ]);
     for (const log of [...sent, ...received]) {
       if (!log.transactionHash || log.blockNumber === null || log.logIndex === null) continue;
+      const to = log.args.to as Address;
+      if (to.toLowerCase() === book.toLowerCase()) {
+        for (const p of paid) {
+          if (p.transactionHash !== log.transactionHash || p.logIndex === null) continue;
+          out.push({ hash: log.transactionHash, block: log.blockNumber, logIndex: p.logIndex, from: owner, to: p.args.account as Address, value: p.args.amount as bigint, viaBook: true });
+        }
+        continue;
+      }
       out.push({
         hash: log.transactionHash,
         block: log.blockNumber,
         logIndex: log.logIndex,
         from: log.args.from as Address,
-        to: log.args.to as Address,
+        to,
         value: log.args.value as bigint,
       });
     }

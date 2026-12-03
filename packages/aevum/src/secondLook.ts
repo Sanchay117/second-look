@@ -1,6 +1,7 @@
-import { getAddress, hexToString, isHex, keccak256, stringToHex, type Address, type Hex } from "viem";
+import { getAddress, hexToString, isHex, keccak256, stringToHex, type Address, type Hex, type PublicClient } from "viem";
+import { secondLookAbi } from "./secondLookAbi";
 
-export { secondLookAbi } from "./secondLookAbi";
+export { secondLookAbi };
 
 /** The rule, as the contract states it: differ, but share the first 3 and the last 3 hex characters. */
 export const MATCH_LEADING = 3;
@@ -23,6 +24,71 @@ export const agentPaymentTypes = {
     { name: "deadline", type: "uint256" },
   ],
 } as const;
+
+/** What an agent key signs for `agentPayToBySig`: pay an address (an invoice's payTo), checked against the book. */
+export const agentPaymentToTypes = {
+  AgentPaymentTo: [
+    { name: "owner", type: "address" },
+    { name: "agent", type: "address" },
+    { name: "payTo", type: "address" },
+    { name: "amount", type: "uint256" },
+    { name: "memo", type: "bytes32" },
+    { name: "nonce", type: "uint256" },
+    { name: "deadline", type: "uint256" },
+  ],
+} as const;
+
+/**
+ * A payee card: the payee signs it once with the address it names, and hands it to everyone who pays
+ * them. `addPayeeWithCard` saves it confirmed, with no cool-off. Not tied to one book.
+ */
+export const payeeCardTypes = {
+  PayeeCard: [
+    { name: "account", type: "address" },
+    { name: "name", type: "string" },
+    { name: "deadline", type: "uint256" },
+  ],
+} as const;
+
+export interface PayeeCard {
+  account: Address;
+  name: string;
+  deadline: bigint;
+  signature: Hex;
+}
+
+/** A card as URL query parameters (a, n, d, s), for a link the payee can send. */
+export function cardParams(card: PayeeCard): URLSearchParams {
+  return new URLSearchParams({ a: card.account, n: card.name, d: card.deadline.toString(), s: card.signature });
+}
+
+/** The card in a link's query, or undefined if a part is missing or malformed. Check the signature separately. */
+export function parseCardParams(q: URLSearchParams): PayeeCard | undefined {
+  const a = q.get("a") ?? "";
+  const n = q.get("n") ?? "";
+  const d = q.get("d") ?? "";
+  const s = q.get("s") ?? "";
+  if (!/^0x[0-9a-fA-F]{40}$/.test(a) || !n || n.length > 48 || !/^\d{1,12}$/.test(d) || !/^0x[0-9a-fA-F]{130,}$/.test(s)) return undefined;
+  return { account: getAddress(a), name: n, deadline: BigInt(d), signature: s as Hex };
+}
+
+/** `lookUp`'s verdicts, in the contract's order. */
+export const VERDICTS = ["unknown", "saved", "lookAlike"] as const;
+export type Verdict = (typeof VERDICTS)[number];
+
+/**
+ * What a wallet should say before it sends `account` money from `owner`'s wallet: the one call a wallet
+ * needs to put Second Look on its send screen, without changing how it pays.
+ */
+export async function lookUpPayee(
+  client: Pick<PublicClient, "readContract">,
+  book: Address,
+  owner: Address,
+  account: Address,
+): Promise<{ verdict: Verdict; id: bigint; saved: Address }> {
+  const [v, id, saved] = await client.readContract({ address: book, abi: secondLookAbi, functionName: "lookUp", args: [owner, account] });
+  return { verdict: VERDICTS[v] ?? "unknown", id, saved };
+}
 
 /** What a payee signs for `confirmBySig`: "this entry in owner's book is really me". */
 export const confirmTypes = {

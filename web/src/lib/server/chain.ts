@@ -7,6 +7,7 @@ import {
   isHex,
   keccak256,
   parseEther,
+  stringToHex,
   type Abi,
   type Address,
   type Hex,
@@ -53,6 +54,19 @@ function load(name: string): PrivateKeyAccount | undefined {
 export const relayer = () => load("RELAYER_PRIVATE_KEY");
 export const kemi = () => load("KEMI_PRIVATE_KEY");
 export const poisoner = () => load("POISONER_PRIVATE_KEY");
+
+let raviAccount: PrivateKeyAccount | null | undefined;
+/**
+ * Ravi, the second sample payee (for the payroll). His test key is derived from AGENT_SEED, so the demo
+ * needs no extra secret. He only ever signs his card and hands his receipts back to the relayer.
+ */
+export function ravi(): PrivateKeyAccount | undefined {
+  if (raviAccount === undefined) {
+    const seed = readKey("AGENT_SEED");
+    raviAccount = seed ? privateKeyToAccount(keccak256(concat([seed, stringToHex("sample payee: Ravi")])), { nonceManager }) : null;
+  }
+  return raviAccount ?? undefined;
+}
 
 /** The demo agent key for one book: keccak256(AGENT_SEED, owner). It only signs; the relayer submits. */
 export function agentFor(owner: Address): PrivateKeyAccount | undefined {
@@ -138,20 +152,20 @@ export async function ensureGas(actor: PrivateKeyAccount): Promise<void> {
 }
 
 /**
- * The relayer hands out tUSD8 to demo books, and most of it ends up with Kemi. When the relayer runs
- * low, Kemi sends her balance back, so a small float serves many visitors.
+ * The relayer hands out tUSD8 to demo books, and most of it ends up with Kemi and Ravi. When the relayer
+ * runs low, they send their balances back, so a small float serves many visitors.
  */
 export async function ensureFloat(need: bigint): Promise<void> {
   const r = relayer();
-  const k = kemi();
   if (!r) throw new Error("The demo relayer isn't configured.");
   if ((await tusd8Of(r.address)) >= need) return;
-  if (k) {
-    const kemiBalance = await tusd8Of(k.address);
-    if (kemiBalance > 0n) {
-      await ensureGas(k);
-      await send(k, { address: TUSD8_ADDRESS, abi: erc20Abi, functionName: "transfer", args: [r.address, kemiBalance] });
-    }
+  for (const payee of [kemi(), ravi()]) {
+    if (!payee) continue;
+    const balance = await tusd8Of(payee.address);
+    if (balance === 0n) continue;
+    await ensureGas(payee);
+    await send(payee, { address: TUSD8_ADDRESS, abi: erc20Abi, functionName: "transfer", args: [r.address, balance] });
+    if ((await tusd8Of(r.address)) >= need) return;
   }
   if ((await tusd8Of(r.address)) < need) throw new Error("The demo's tUSD8 float is empty right now. We top it up by hand; try again later.");
 }

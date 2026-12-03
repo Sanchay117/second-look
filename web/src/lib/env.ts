@@ -15,12 +15,13 @@ export const chain: Chain = NETWORK === "fork" ? aevumFork : aevumTestnet;
 export const isLocal = NETWORK === "fork";
 
 /**
- * The live deployment on Aevum testnet (commit 3c451d1, tx 0xbc8e9884…0b06da). Public facts, so they are
- * the defaults; the env vars only override them, for example after a redeploy.
+ * The live deployment on Aevum testnet (v2 with payee cards, pay by address and payroll; tx
+ * 0xcba1fd31…e81b49). Public facts, so they are the defaults; the env vars only override them, for
+ * example after a redeploy. v1 (0x07c82FE2…a06b38, block 4707264) stays on chain but the site no longer uses it.
  */
 const AEVUM = {
-  book: "0x07c82FE25595f6793Af5e4145f060b7AeAa06b38",
-  deployBlock: "4707264",
+  book: "0x1562C19DbD2fBEa06a6472C1c5491e8097da726E",
+  deployBlock: "4767906",
   kemi: "0xE4bdd5349cc07b8d464b99C141ffA1A9f992B722",
 } as const;
 

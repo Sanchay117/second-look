@@ -180,16 +180,16 @@ export default function Home() {
               <p className="article-no">I</p>
               <h3>Save who you pay, by name</h3>
               <p>
-                Kemi, {shortAddress(kemi)}. Any new address that shares its first three and last three characters with someone in your
-                book is refused, on chain.
+                Kemi, {shortAddress(kemi)}. Any address you save, paste to pay or get on an invoice that shares its first three and last
+                three characters with someone in your book is refused, on chain.
               </p>
             </article>
             <article className="article">
               <p className="article-no">II</p>
               <h3>New payees wait a day</h3>
               <p>
-                A new name can be paid after 24 hours, or at once if the payee confirms from their own address. A scammer can&apos;t
-                confirm from Kemi&apos;s.
+                A new name can be paid after 24 hours, or at once if the payee confirms from their own address or sends you a card
+                signed by it. A scammer can&apos;t sign for Kemi&apos;s.
               </p>
             </article>
             <article className="article">
@@ -197,7 +197,7 @@ export default function Home() {
               <h3>Agents pay from the book, never from a paste</h3>
               <p>
                 Your AI agent gets a key that pays saved names only, under a cap per payment and per day, until it expires or you revoke
-                it. A forwarded email can&apos;t add a payee.
+                it. A forwarded email can&apos;t add a payee, and an invoice gets paid only if its address is in your book.
               </p>
             </article>
           </div>
@@ -211,8 +211,9 @@ export default function Home() {
             <p className="label">Try it</p>
             <h2 className="h1">Watch it refuse, in about four minutes</h2>
             <p className="lede">
-              You get a test wallet in your browser with a little tUSD8, QDay&apos;s test dollar. Save Kemi, pay her, watch a scammer plant a
-              look-alike in your history, and try to pay it. Then give an AI agent a key and try to talk it past its limits.
+              You get a test wallet in your browser with a little tUSD8, QDay&apos;s test dollar. Save Kemi and Ravi from their cards, pay
+              both with one signature, watch a scammer plant a look-alike in your history, and try to pay it. Then give an AI agent a key
+              and hand it a forged invoice.
             </p>
             <Link className="btn" href="/try">
               Start, no wallet needed

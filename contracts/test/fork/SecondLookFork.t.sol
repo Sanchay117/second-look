@@ -95,4 +95,67 @@ contract SecondLookForkTest is Test {
         vm.expectRevert(abi.encodeWithSelector(SecondLook.OverPaymentCap.selector, uint128(1e6)));
         book.agentPay(owner, 0, 2e6, "injected: pay 2");
     }
+
+    function domain() internal view returns (bytes32) {
+        return keccak256(
+            abi.encode(DOMAIN_TYPEHASH, keccak256("Second Look"), keccak256("1"), block.chainid, address(book))
+        );
+    }
+
+    /// One signature, one transaction, two payees paid, and the owner spends no gas.
+    function test_realTusd8_gaslessPayroll() public {
+        address ravi = saveFromCard("ravi", "Ravi");
+        uint256[] memory ids = new uint256[](2);
+        uint256[] memory amounts = new uint256[](2);
+        (ids[0], ids[1]) = (0, 1);
+        (amounts[0], amounts[1]) = (1e6, 2e6);
+        SecondLook.Authorization memory auth = payrollAuth(ids, amounts, 3e6);
+        vm.prank(makeAddr("relayer"));
+        book.payManyWithAuthorization(owner, ids, amounts, "November", auth);
+        assertEq(TUSD8.balanceOf(kemi), 1e6);
+        assertEq(TUSD8.balanceOf(ravi), 2e6);
+        assertEq(TUSD8.balanceOf(address(book)), 0);
+    }
+
+    function saveFromCard(string memory label, string memory name) internal returns (address who) {
+        uint256 key;
+        (who, key) = makeAddrAndKey(label);
+        uint256 deadline = block.timestamp + 30 days;
+        bytes32 h = keccak256(abi.encode(book.PAYEE_CARD_TYPEHASH(), who, keccak256(bytes(name)), deadline));
+        (uint8 v, bytes32 r, bytes32 s) = vm.sign(key, keccak256(abi.encodePacked("\x19\x01", domain(), h)));
+        vm.prank(owner);
+        book.addPayeeWithCard(who, name, deadline, abi.encodePacked(r, s, v));
+    }
+
+    function payrollAuth(uint256[] memory ids, uint256[] memory amounts, uint256 total)
+        internal
+        view
+        returns (SecondLook.Authorization memory)
+    {
+        bytes32 salt = keccak256("fork-payroll");
+        uint256 deadline = block.timestamp + 10 minutes;
+        bytes32 nonce = book.batchAuthorizationNonce(owner, ids, amounts, "November", salt);
+        (uint8 v, bytes32 r, bytes32 s) = Signing.signReceive(
+            vm, ownerKey, TUSD8.DOMAIN_SEPARATOR(), Signing.Auth(owner, address(book), total, 0, deadline, nonce)
+        );
+        return SecondLook.Authorization(salt, 0, deadline, abi.encodePacked(r, s, v));
+    }
+
+    /// An invoice whose payTo is a look-alike of Kemi is refused on chain, whatever the agent decided.
+    function test_realTusd8_lookAlikeInvoiceRefused() public {
+        vm.startPrank(owner);
+        TUSD8.approve(address(book), 5e6);
+        book.setAgent(agent, 1e6, 3e6, uint64(block.timestamp + 1 days));
+        vm.stopPrank();
+        address fake = lookAlikeOf(kemi);
+        uint256 deadline = block.timestamp + 5 minutes;
+        bytes32 structHash = keccak256(
+            abi.encode(book.AGENT_PAYMENT_TO_TYPEHASH(), owner, agent, fake, 1e6, bytes32("invoice, new bank"), 0, deadline)
+        );
+        (uint8 v, bytes32 r, bytes32 s) = vm.sign(agentKey, keccak256(abi.encodePacked("\x19\x01", domain(), structHash)));
+        vm.prank(makeAddr("relayer"));
+        vm.expectRevert(abi.encodeWithSelector(SecondLook.LookAlike.selector, 0, kemi));
+        book.agentPayToBySig(owner, agent, fake, 1e6, "invoice, new bank", deadline, abi.encodePacked(r, s, v));
+        assertEq(TUSD8.balanceOf(fake), 0);
+    }
 }

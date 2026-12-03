@@ -517,4 +517,251 @@ contract SecondLookTest is Test {
         vm.expectRevert();
         book.agentPay(owner, id, 1e6, "");
     }
+
+    // ---------------------------------------------------------------- payee cards
+
+    event PayeeConfirmed(address indexed owner, uint256 indexed id, address indexed account);
+
+    function card(uint256 key, address account, string memory name, uint256 deadline)
+        internal
+        view
+        returns (bytes memory)
+    {
+        return sign(key, keccak256(abi.encode(book.PAYEE_CARD_TYPEHASH(), account, keccak256(bytes(name)), deadline)));
+    }
+
+    function test_card_savesConfirmedAndPayableNow() public {
+        uint256 deadline = block.timestamp + 30 days;
+        bytes memory sig = card(kemiKey, kemi, "Kemi Adeyemi", deadline);
+
+        vm.expectEmit(address(book));
+        emit PayeeAdded(owner, 0, kemi, "Kemi Adeyemi", uint64(block.timestamp));
+        vm.expectEmit(address(book));
+        emit PayeeConfirmed(owner, 0, kemi);
+        vm.prank(owner);
+        uint256 id = book.addPayeeWithCard(kemi, "Kemi Adeyemi", deadline, sig);
+
+        SecondLook.Payee memory p = book.payee(owner, id);
+        assertTrue(p.confirmed);
+        assertEq(p.activeAt, block.timestamp, "no cool-off");
+        assertEq(p.name, "Kemi Adeyemi");
+        vm.prank(owner);
+        book.pay(id, 1e6, "first invoice");
+        assertEq(token.balanceOf(kemi), 1e6);
+    }
+
+    function test_card_oneCardForEveryBook() public {
+        uint256 deadline = block.timestamp + 30 days;
+        bytes memory sig = card(kemiKey, kemi, "Kemi", deadline);
+        address other = makeAddr("another client");
+        vm.prank(owner);
+        book.addPayeeWithCard(kemi, "Kemi", deadline, sig);
+        vm.prank(other);
+        book.addPayeeWithCard(kemi, "Kemi", deadline, sig);
+        assertTrue(book.payee(other, 0).confirmed);
+        // Saving it twice in one book is still refused.
+        vm.prank(owner);
+        vm.expectRevert(abi.encodeWithSelector(SecondLook.AlreadySaved.selector, 0));
+        book.addPayeeWithCard(kemi, "Kemi", deadline, sig);
+    }
+
+    function test_card_refusals() public {
+        uint256 deadline = block.timestamp + 1 days;
+        (, uint256 strangerKey) = makeAddrAndKey("stranger");
+        bytes memory forged = card(strangerKey, kemi, "Kemi", deadline);
+        bytes memory sig = card(kemiKey, kemi, "Kemi", deadline);
+        vm.startPrank(owner);
+        // Signed by someone else, or edited after signing.
+        vm.expectRevert(SecondLook.BadSignature.selector);
+        book.addPayeeWithCard(kemi, "Kemi", deadline, forged);
+        vm.expectRevert(SecondLook.BadSignature.selector);
+        book.addPayeeWithCard(kemi, "Kemi (refunds)", deadline, sig);
+        // Out of date.
+        vm.warp(deadline + 1);
+        vm.expectRevert(SecondLook.SignatureExpired.selector);
+        book.addPayeeWithCard(kemi, "Kemi", deadline, sig);
+        vm.stopPrank();
+    }
+
+    function test_card_stillRefusesALookAlike() public {
+        // A poisoner can sign a card for their own look-alike address. The book still refuses it.
+        (address fake, uint256 fakeKey) = makeAddrAndKey("poisoner's vanity address");
+        address real = lookAlikeOf(fake);
+        _addAs(real, "Kemi");
+        uint256 deadline = block.timestamp + 1 days;
+        bytes memory sig = card(fakeKey, fake, "Kemi", deadline);
+        vm.prank(owner);
+        vm.expectRevert(abi.encodeWithSelector(SecondLook.LookAlike.selector, 0, real));
+        book.addPayeeWithCard(fake, "Kemi", deadline, sig);
+    }
+
+    // ---------------------------------------------------------------- paying by address
+
+    function test_lookUp() public {
+        addKemi();
+        (SecondLook.Verdict v, uint256 id, address saved) = book.lookUp(owner, kemi);
+        assertEq(uint8(v), uint8(SecondLook.Verdict.Saved));
+        assertEq(id, 0);
+        assertEq(saved, kemi);
+        (v, id, saved) = book.lookUp(owner, lookAlikeOf(kemi));
+        assertEq(uint8(v), uint8(SecondLook.Verdict.LookAlike));
+        assertEq(saved, kemi);
+        (v,,) = book.lookUp(owner, makeAddr("stranger"));
+        assertEq(uint8(v), uint8(SecondLook.Verdict.Unknown));
+    }
+
+    function test_payTo_onlyPaysSavedAddresses() public {
+        uint256 id = addActiveKemi();
+        vm.startPrank(owner);
+        vm.expectEmit(address(book));
+        emit Paid(owner, id, kemi, 2e6, bytes32("pasted"), owner);
+        assertEq(book.payTo(kemi, 2e6, "pasted"), id);
+        vm.expectRevert(abi.encodeWithSelector(SecondLook.LookAlike.selector, id, kemi));
+        book.payTo(lookAlikeOf(kemi), 2e6, "pasted from history");
+        address stranger = makeAddr("stranger");
+        vm.expectRevert(abi.encodeWithSelector(SecondLook.NotSaved.selector, stranger));
+        book.payTo(stranger, 2e6, "");
+        vm.stopPrank();
+        assertEq(token.balanceOf(kemi), 2e6);
+    }
+
+    function test_payTo_respectsCoolOff() public {
+        uint256 id = addKemi();
+        vm.prank(owner);
+        vm.expectRevert(abi.encodeWithSelector(SecondLook.NotActiveYet.selector, id, uint64(block.timestamp + 1 days)));
+        book.payTo(kemi, 1e6, "");
+    }
+
+    function agentToSig(uint256 key, address who, address payTo, uint256 amount, bytes32 memo, uint256 deadline)
+        internal
+        view
+        returns (bytes memory)
+    {
+        uint256 nonce = book.agentOf(owner, who).nonce;
+        return sign(
+            key,
+            keccak256(abi.encode(book.AGENT_PAYMENT_TO_TYPEHASH(), owner, who, payTo, amount, memo, nonce, deadline))
+        );
+    }
+
+    function test_agentPayToBySig_paysAnInvoiceToASavedPayee() public {
+        uint256 id = addActiveKemi();
+        grantAgent(5e6, 10e6);
+        uint256 deadline = block.timestamp + 5 minutes;
+        bytes memory sig = agentToSig(agentKey, agent, kemi, 3e6, "invoice 88", deadline);
+        vm.expectEmit(address(book));
+        emit Paid(owner, id, kemi, 3e6, bytes32("invoice 88"), agent);
+        vm.prank(relayer);
+        assertEq(book.agentPayToBySig(owner, agent, kemi, 3e6, "invoice 88", deadline, sig), id);
+        assertEq(token.balanceOf(kemi), 3e6);
+        vm.prank(relayer);
+        vm.expectRevert(SecondLook.BadSignature.selector);
+        book.agentPayToBySig(owner, agent, kemi, 3e6, "invoice 88", deadline, sig);
+    }
+
+    function test_agentPayToBySig_refusesALookAlikeInvoice() public {
+        uint256 id = addActiveKemi();
+        grantAgent(5e6, 10e6);
+        uint256 deadline = block.timestamp + 5 minutes;
+        address fake = lookAlikeOf(kemi);
+        bytes memory sig = agentToSig(agentKey, agent, fake, 3e6, "invoice 88 (updated)", deadline);
+        vm.prank(relayer);
+        vm.expectRevert(abi.encodeWithSelector(SecondLook.LookAlike.selector, id, kemi));
+        book.agentPayToBySig(owner, agent, fake, 3e6, "invoice 88 (updated)", deadline, sig);
+
+        address stranger = makeAddr("stranger");
+        sig = agentToSig(agentKey, agent, stranger, 3e6, "", deadline);
+        vm.prank(relayer);
+        vm.expectRevert(abi.encodeWithSelector(SecondLook.NotSaved.selector, stranger));
+        book.agentPayToBySig(owner, agent, stranger, 3e6, "", deadline, sig);
+
+        assertEq(token.balanceOf(fake), 0);
+        assertEq(book.agentOf(owner, agent).nonce, 0, "a refused payment uses nothing up");
+        assertEq(book.agentLeftToday(owner, agent), 10e6);
+    }
+
+    function test_agentPayTo_keepsTheCaps() public {
+        addActiveKemi();
+        grantAgent(5e6, 10e6);
+        vm.prank(agent);
+        vm.expectRevert(abi.encodeWithSelector(SecondLook.OverPaymentCap.selector, uint128(5e6)));
+        book.agentPayTo(owner, kemi, 6e6, "");
+        vm.prank(makeAddr("stranger"));
+        vm.expectRevert(abi.encodeWithSelector(SecondLook.NotAnAgent.selector, makeAddr("stranger")));
+        book.agentPayTo(owner, kemi, 1e6, "");
+    }
+
+    // ---------------------------------------------------------------- payroll
+
+    function twoPayees() internal returns (uint256[] memory ids, uint256[] memory amounts, address ravi) {
+        ravi = makeAddr("ravi");
+        ids = new uint256[](2);
+        amounts = new uint256[](2);
+        ids[0] = addActiveKemi();
+        ids[1] = _addAs(ravi, "Ravi");
+        vm.prank(ravi);
+        book.confirm(owner, ids[1]);
+        amounts[0] = 2e6;
+        amounts[1] = 3e6;
+    }
+
+    function test_payMany() public {
+        (uint256[] memory ids, uint256[] memory amounts, address ravi) = twoPayees();
+        vm.expectEmit(address(book));
+        emit Paid(owner, ids[0], kemi, 2e6, bytes32("November"), owner);
+        vm.expectEmit(address(book));
+        emit Paid(owner, ids[1], ravi, 3e6, bytes32("November"), owner);
+        vm.prank(owner);
+        book.payMany(ids, amounts, "November");
+        assertEq(token.balanceOf(kemi), 2e6);
+        assertEq(token.balanceOf(ravi), 3e6);
+    }
+
+    function test_payMany_allOrNothing() public {
+        (uint256[] memory ids, uint256[] memory amounts,) = twoPayees();
+        vm.startPrank(owner);
+        vm.expectRevert(SecondLook.BadBatch.selector);
+        book.payMany(new uint256[](0), new uint256[](0), "");
+        vm.expectRevert(SecondLook.BadBatch.selector);
+        book.payMany(ids, new uint256[](1), "");
+        book.removePayee(ids[1]);
+        vm.expectRevert(abi.encodeWithSelector(SecondLook.PayeeGone.selector, ids[1]));
+        book.payMany(ids, amounts, "");
+        vm.stopPrank();
+        assertEq(token.balanceOf(kemi), 0, "Kemi wasn't paid either");
+    }
+
+    function batchSig(uint256[] memory ids, uint256[] memory amounts, bytes32 memo, bytes32 salt, uint256 total, uint256 deadline)
+        internal
+        view
+        returns (SecondLook.Authorization memory)
+    {
+        bytes32 nonce = book.batchAuthorizationNonce(owner, ids, amounts, memo, salt);
+        (uint8 v, bytes32 r, bytes32 s) = Signing.signReceive(
+            vm, ownerKey, token.DOMAIN_SEPARATOR(), Signing.Auth(owner, address(book), total, 0, deadline, nonce)
+        );
+        return SecondLook.Authorization(salt, 0, deadline, abi.encodePacked(r, s, v));
+    }
+
+    function test_payManyWithAuthorization_gaslessPayroll() public {
+        (uint256[] memory ids, uint256[] memory amounts, address ravi) = twoPayees();
+        uint256 deadline = block.timestamp + 10 minutes;
+        SecondLook.Authorization memory auth = batchSig(ids, amounts, "November", keccak256("run-1"), 5e6, deadline);
+
+        vm.startPrank(relayer);
+        // The relayer can't move money between payees: the nonce binds each amount.
+        uint256[] memory swapped = new uint256[](2);
+        swapped[0] = 3e6;
+        swapped[1] = 2e6;
+        vm.expectRevert(MockUSD8.InvalidSignature.selector);
+        book.payManyWithAuthorization(owner, ids, swapped, "November", auth);
+        book.payManyWithAuthorization(owner, ids, amounts, "November", auth);
+        vm.expectRevert(MockUSD8.AuthorizationUsedAlready.selector);
+        book.payManyWithAuthorization(owner, ids, amounts, "November", auth);
+        vm.stopPrank();
+
+        assertEq(token.balanceOf(kemi), 2e6);
+        assertEq(token.balanceOf(ravi), 3e6);
+        assertEq(token.balanceOf(address(book)), 0, "never holds money");
+    }
 }

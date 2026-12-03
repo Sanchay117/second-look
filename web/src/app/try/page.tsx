@@ -17,7 +17,7 @@ export default function TryPage() {
         <p className="label">Try it · no wallet needed · {networkLabel}</p>
         <h1 className="h1">See it refuse a forgery</h1>
         <p className="lede">
-          Eight short steps, about four minutes. Each one is a real transaction on Aevum testnet, with a link so you can check it.
+          Seven short steps, about four minutes. Each one is a real transaction on Aevum testnet, with a link so you can check it.
         </p>
         {BOOK ? (
           <p className="source">

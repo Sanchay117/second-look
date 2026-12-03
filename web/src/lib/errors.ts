@@ -80,6 +80,10 @@ export function refusalOf(error: unknown, ctx: ExplainContext = {}): Refusal | u
       return { code: name, message: `Refused: over this agent's limit of ${tusd8(args[0])} per payment.` };
     case "OverDailyCap":
       return { code: name, message: `Refused: over this agent's daily limit. ${tusd8(args[0])} left in this 24 hours.` };
+    case "NotSaved":
+      return { code: name, message: `Refused: ${shortAddress(String(args[0]))} isn't anyone in this book. Save a payee yourself before paying them.` };
+    case "BadBatch":
+      return { code: name, message: "A payroll needs 1 to 64 payments, with one amount for each payee." };
   }
   const reason = revert.reason ?? "";
   if (/allowance/i.test(reason)) return { code: "Allowance", message: "The book's tUSD8 allowance is too low. Approve more for Second Look." };

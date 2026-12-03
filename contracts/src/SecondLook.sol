@@ -31,12 +31,16 @@ interface IERC3009 {
 ///         1. You save who you pay, by name. Saving an address that shares the first 3 and last 3
 ///            hex characters with someone already saved is refused (`LookAlike`).
 ///         2. Money only goes to saved payees. A new payee can be paid once its cool-off ends, or
-///            at once if the payee's own wallet confirms it.
+///            at once if the payee's own wallet confirms it. A payee card (a link the payee signs
+///            once, for anyone who pays them) saves and confirms in one step.
 ///         3. AI agents get keys that can only pay saved payees, within a per-payment cap and a
 ///            24-hour cap, until the key expires or you revoke it. An agent can never add a payee.
+///         4. Paying by address (a pasted address, or an invoice's `payTo`) looks the address up in
+///            the book first: a look-alike is refused, and so is anyone you haven't saved.
 ///
 ///         Payments go straight from the owner's wallet to the payee (`transferFrom`, or tUSD8's
-///         EIP-3009 for gasless payments). Every action emits an event, so the chain is the audit trail.
+///         EIP-3009 for gasless payments, one signature for a whole payroll). Every action emits an
+///         event, so the chain is the audit trail.
 /// @dev Aevum runs the Shanghai EVM: no transient storage or MCOPY here.
 contract SecondLook is EIP712 {
     using SafeERC20 for IERC20;
@@ -61,6 +65,23 @@ contract SecondLook is EIP712 {
     bytes32 public constant AGENT_PAYMENT_TYPEHASH = keccak256(
         "AgentPayment(address owner,address agent,uint256 id,uint256 amount,bytes32 memo,uint256 nonce,uint256 deadline)"
     );
+    /// @notice An agent paying an address (an invoice's `payTo`) rather than a payee id.
+    bytes32 public constant AGENT_PAYMENT_TO_TYPEHASH = keccak256(
+        "AgentPaymentTo(address owner,address agent,address payTo,uint256 amount,bytes32 memo,uint256 nonce,uint256 deadline)"
+    );
+    /// @notice What a payee signs once to hand out a card: "this address is me, under this name".
+    ///         Not tied to any one book, so the same card works for everyone who pays them.
+    bytes32 public constant PAYEE_CARD_TYPEHASH =
+        keccak256("PayeeCard(address account,string name,uint256 deadline)");
+    /// @dev Keeps payroll authorization nonces apart from single-payment ones.
+    bytes32 private constant BATCH_TAG = keccak256("Second Look payroll");
+
+    /// @notice What `lookUp` says about an address, for a wallet to show before it sends.
+    enum Verdict {
+        Unknown,
+        Saved,
+        LookAlike
+    }
 
     // ------------------------------------------------------------------ state
 
@@ -81,6 +102,15 @@ contract SecondLook is EIP712 {
         bool coolOffSet;
         bool paused;
         uint32 coolOff;
+    }
+
+    /// @notice The EIP-3009 parts of a gasless payroll: the salt in the nonce, the window, and the
+    ///         owner's 65-byte signature (r|s|v).
+    struct Authorization {
+        bytes32 salt;
+        uint256 validAfter;
+        uint256 validBefore;
+        bytes signature;
     }
 
     struct Agent {
@@ -150,6 +180,10 @@ contract SecondLook is EIP712 {
     error AgentExpired(address agent, uint64 expiredAt);
     error OverPaymentCap(uint128 cap);
     error OverDailyCap(uint128 leftToday);
+    /// @notice Paying by address: nobody in this book has this address, and it mimics nobody either.
+    error NotSaved(address account);
+    /// @notice A payroll needs 1 to 64 payments, with one amount per payee.
+    error BadBatch();
 
     constructor(IERC20 token_) EIP712("Second Look", "1") {
         if (address(token_) == address(0)) revert BadPayeeAddress();
@@ -187,12 +221,47 @@ contract SecondLook is EIP712 {
         return (false, 0, address(0));
     }
 
+    /// @notice What a wallet should say before sending from `owner` to `account`: saved (with its
+    ///         id), a look-alike of a saved payee (with the one it mimics), or unknown. One call, so
+    ///         any wallet can check a pasted address against the book without changing how it pays.
+    function lookUp(address owner, address account)
+        external
+        view
+        returns (Verdict verdict, uint256 id, address saved)
+    {
+        uint256 slot = _liveSlot[owner][account];
+        if (slot != 0) return (Verdict.Saved, slot - 1, account);
+        (bool found, uint256 savedId, address s) = findLookAlike(owner, account);
+        if (found) return (Verdict.LookAlike, savedId, s);
+        return (Verdict.Unknown, 0, address(0));
+    }
+
     // ================================================================== the book (owner)
 
     /// @notice Save `account` as `name`. Refused if it mimics a saved payee. It can be paid once the
     ///         cool-off ends, or as soon as the payee's wallet calls `confirm`.
     function addPayee(string calldata name, address account) external returns (uint256 id) {
-        address owner = msg.sender;
+        return _addPayee(msg.sender, name, account, false);
+    }
+
+    /// @notice Save a payee from their card: a `PayeeCard(account, name, deadline)` signed by `account`
+    ///         itself (or, for a smart account, approved through ERC-1271). The entry is confirmed and
+    ///         payable at once. The look-alike rule still applies.
+    function addPayeeWithCard(address account, string calldata name, uint256 deadline, bytes calldata signature)
+        external
+        returns (uint256 id)
+    {
+        if (block.timestamp > deadline) revert SignatureExpired();
+        bytes32 digest =
+            _hashTypedDataV4(keccak256(abi.encode(PAYEE_CARD_TYPEHASH, account, keccak256(bytes(name)), deadline)));
+        if (!SignatureChecker.isValidSignatureNow(account, digest, signature)) revert BadSignature();
+        return _addPayee(msg.sender, name, account, true);
+    }
+
+    function _addPayee(address owner, string calldata name, address account, bool confirmed)
+        private
+        returns (uint256 id)
+    {
         uint256 nameLen = bytes(name).length;
         if (nameLen == 0 || nameLen > MAX_NAME_BYTES) revert BadName();
         if (account == address(0) || account == owner || account == address(this) || account == address(token)) {
@@ -206,13 +275,13 @@ contract SecondLook is EIP712 {
         if (found) revert LookAlike(savedId, saved);
 
         id = _payees[owner].length;
-        uint64 activeAt = uint64(block.timestamp) + coolOffOf(owner);
+        uint64 activeAt = uint64(block.timestamp) + (confirmed ? 0 : coolOffOf(owner));
         _payees[owner].push(
             Payee({
                 account: account,
                 addedAt: uint64(block.timestamp),
                 activeAt: activeAt,
-                confirmed: false,
+                confirmed: confirmed,
                 removed: false,
                 name: name
             })
@@ -221,6 +290,7 @@ contract SecondLook is EIP712 {
         _liveIds[owner].push(id);
         _livePos[owner][id] = _liveIds[owner].length;
         emit PayeeAdded(owner, id, account, name, activeAt);
+        if (confirmed) emit PayeeConfirmed(owner, id, account);
     }
 
     function removePayee(uint256 id) external {
@@ -258,6 +328,81 @@ contract SecondLook is EIP712 {
         address account = _payableAccount(msg.sender, id, amount);
         token.safeTransferFrom(msg.sender, account, amount);
         emit Paid(msg.sender, id, account, amount, memo, msg.sender);
+    }
+
+    /// @notice Pay by address, the way a wallet's send screen does, but only to someone saved: a
+    ///         look-alike of a saved payee is refused (`LookAlike`), and so is any other stranger
+    ///         (`NotSaved`). Returns the payee id it paid.
+    function payTo(address account, uint256 amount, bytes32 memo) external returns (uint256 id) {
+        id = _resolve(msg.sender, account);
+        _payableAccount(msg.sender, id, amount);
+        token.safeTransferFrom(msg.sender, account, amount);
+        emit Paid(msg.sender, id, account, amount, memo, msg.sender);
+    }
+
+    /// @notice Payroll: pay several saved payees in one transaction, with one memo for the run.
+    function payMany(uint256[] calldata ids, uint256[] calldata amounts, bytes32 memo) external {
+        (address[] memory accounts,) = _payableBatch(msg.sender, ids, amounts);
+        for (uint256 i; i < accounts.length; ++i) {
+            token.safeTransferFrom(msg.sender, accounts[i], amounts[i]);
+            emit Paid(msg.sender, ids[i], accounts[i], amounts[i], memo, msg.sender);
+        }
+    }
+
+    /// @notice Gasless payroll: the owner signs one EIP-3009 `ReceiveWithAuthorization` for the total,
+    ///         with `nonce` = `batchAuthorizationNonce(...)`, which binds every payee's address and amount.
+    function payManyWithAuthorization(
+        address owner,
+        uint256[] calldata ids,
+        uint256[] calldata amounts,
+        bytes32 memo,
+        Authorization calldata auth
+    ) external {
+        (address[] memory accounts, uint256 total) = _payableBatch(owner, ids, amounts);
+        bytes32 nonce = _batchNonce(owner, ids, accounts, amounts, memo, auth.salt);
+        _receive(owner, total, nonce, auth.validAfter, auth.validBefore, auth.signature);
+        _sendBatch(owner, ids, accounts, amounts, memo);
+    }
+
+    function _sendBatch(
+        address owner,
+        uint256[] calldata ids,
+        address[] memory accounts,
+        uint256[] calldata amounts,
+        bytes32 memo
+    ) private {
+        for (uint256 i; i < accounts.length; ++i) {
+            token.safeTransfer(accounts[i], amounts[i]);
+            emit Paid(owner, ids[i], accounts[i], amounts[i], memo, owner);
+        }
+    }
+
+    /// @notice The EIP-3009 nonce an owner signs for `payManyWithAuthorization`.
+    function batchAuthorizationNonce(
+        address owner,
+        uint256[] calldata ids,
+        uint256[] calldata amounts,
+        bytes32 memo,
+        bytes32 salt
+    ) external view returns (bytes32) {
+        if (ids.length != amounts.length) revert BadBatch();
+        address[] memory accounts = new address[](ids.length);
+        for (uint256 i; i < ids.length; ++i) {
+            if (ids[i] >= _payees[owner].length) revert UnknownPayee(ids[i]);
+            accounts[i] = _payees[owner][ids[i]].account;
+        }
+        return _batchNonce(owner, ids, accounts, amounts, memo, salt);
+    }
+
+    function _batchNonce(
+        address owner,
+        uint256[] calldata ids,
+        address[] memory accounts,
+        uint256[] calldata amounts,
+        bytes32 memo,
+        bytes32 salt
+    ) private view returns (bytes32) {
+        return keccak256(abi.encode(BATCH_TAG, address(this), owner, ids, accounts, amounts, memo, salt));
     }
 
     /// @notice Gasless payment: the owner signs tUSD8's EIP-3009 `ReceiveWithAuthorization` with
@@ -395,6 +540,34 @@ contract SecondLook is EIP712 {
         _agentPay(owner, agent, id, amount, memo);
     }
 
+    /// @notice An agent with its own gas pays an address, for example an invoice's `payTo`. The book
+    ///         decides who that is: a saved payee is paid; a look-alike or a stranger is refused.
+    function agentPayTo(address owner, address payTo, uint256 amount, bytes32 memo) external returns (uint256 id) {
+        id = _resolve(owner, payTo);
+        _agentPay(owner, msg.sender, id, amount, memo);
+    }
+
+    /// @notice Gasless `agentPayTo`: the agent key signs `AgentPaymentTo`, a relayer submits it.
+    function agentPayToBySig(
+        address owner,
+        address agent,
+        address payTo,
+        uint256 amount,
+        bytes32 memo,
+        uint256 deadline,
+        bytes calldata signature
+    ) external returns (uint256 id) {
+        if (block.timestamp > deadline) revert SignatureExpired();
+        Agent storage a = _agents[owner][agent];
+        bytes32 digest = _hashTypedDataV4(
+            keccak256(abi.encode(AGENT_PAYMENT_TO_TYPEHASH, owner, agent, payTo, amount, memo, a.nonce, deadline))
+        );
+        if (!SignatureChecker.isValidSignatureNow(agent, digest, signature)) revert BadSignature();
+        a.nonce++;
+        id = _resolve(owner, payTo);
+        _agentPay(owner, agent, id, amount, memo);
+    }
+
     function _agentPay(address owner, address agent, uint256 id, uint256 amount, bytes32 memo) private {
         Agent storage a = _agents[owner][agent];
         if (!a.granted) revert NotAnAgent(agent);
@@ -473,5 +646,28 @@ contract SecondLook is EIP712 {
         Payee storage p = _livePayee(owner, id);
         if (block.timestamp < p.activeAt) revert NotActiveYet(id, p.activeAt);
         return p.account;
+    }
+
+    /// @dev Paying by address: the live payee holding `account`, or the refusal that says why not.
+    function _resolve(address owner, address account) private view returns (uint256) {
+        uint256 slot = _liveSlot[owner][account];
+        if (slot != 0) return slot - 1;
+        (bool found, uint256 savedId, address saved) = findLookAlike(owner, account);
+        if (found) revert LookAlike(savedId, saved);
+        revert NotSaved(account);
+    }
+
+    function _payableBatch(address owner, uint256[] calldata ids, uint256[] calldata amounts)
+        private
+        view
+        returns (address[] memory accounts, uint256 total)
+    {
+        uint256 n = ids.length;
+        if (n == 0 || n != amounts.length || n > MAX_LIVE_PAYEES) revert BadBatch();
+        accounts = new address[](n);
+        for (uint256 i; i < n; ++i) {
+            accounts[i] = _payableAccount(owner, ids[i], amounts[i]);
+            total += amounts[i];
+        }
     }
 }
