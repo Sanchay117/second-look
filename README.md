@@ -2,7 +2,7 @@
 
 A payee book on QDay's Aevum testnet that refuses look-alike addresses, for people and their AI agents.
 
-**[Try it, no wallet needed](https://second-look-ashen.vercel.app/try)** · [The evidence](https://second-look-ashen.vercel.app/proof) · [Video](‹VIDEO›) · [Contract on Aevum](https://explorer-test.qday.info/address/0x1562C19DbD2fBEa06a6472C1c5491e8097da726E)
+**[Try it, no wallet needed](https://second-look-ashen.vercel.app/try)** · [The evidence](https://second-look-ashen.vercel.app/proof) · [Video, 2:46](https://youtu.be/qt1agYOvwBk) · [Contract on Aevum](https://explorer-test.qday.info/address/0x1562C19DbD2fBEa06a6472C1c5491e8097da726E)
 
 **The problem.** If you pay people in USDT or USDC, you probably copy their address from your last payment. Scammers count on it. Minutes after you pay Kemi, a transfer you never made shows up in your history, to an address that starts and ends like hers: `0xE4bd…B722`. Next month you copy the wrong line. Researchers counted about 270 million of these planted transfers against about 17 million victims on Ethereum and BSC, and at least $83.8 million lost, from July 2022 to June 2024 ([Tsuchiya, Dong, Soska and Christin, USENIX Security 2025](https://www.usenix.org/conference/usenixsecurity25/presentation/tsuchiya)).
 
