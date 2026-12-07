@@ -27,3 +27,6 @@ proof/results/attempts.json
 .DS_Store
 .vercel
 .claude/
+
+# Private hackathon brief
+HACKATHON.md
