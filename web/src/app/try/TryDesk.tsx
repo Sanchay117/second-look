@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { formatEther, formatUnits, parseEther, toHex, type Address, type Hex, type PrivateKeyAccount } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
-import { authorizationWindow, erc20Abi, makeLookAlike, receiveTypedData, secondLookAbi, shortAddress, toMemo, TUSD8_ADDRESS } from "@aevum-kit/aevum";
+import { authorizationWindow, erc20Abi, lookUpPayee, makeLookAlike, receiveTypedData, secondLookAbi, shortAddress, toMemo, TUSD8_ADDRESS, type Verdict } from "@aevum-kit/aevum";
 import { AddressText } from "@/components/AddressText";
 import { Rosette } from "@/components/Rosette";
 import { Stamp } from "@/components/Stamp";
@@ -229,6 +229,21 @@ export function TryDesk({ book: BOOK, kemi: KEMI }: { book: Address; kemi: Addre
   const sawRefusal = outcomes.lookalike?.status === "refused";
   const nameOf = useCallback((id: bigint) => book?.entries.find((e) => e.id === id)?.name, [book]);
 
+  // What a wallet's send screen could say about the pasted line: one read of the book, no transaction.
+  const [pasteCheck, setPasteCheck] = useState<{ verdict: Verdict; id: bigint; saved: Address } | null>(null);
+  useEffect(() => {
+    if (!poisoned || !owner) return;
+    let live = true;
+    lookUpPayee(browserClient, BOOK, owner, LOOK)
+      .then((r) => {
+        if (live) setPasteCheck(r);
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [poisoned, owner, BOOK, LOOK]);
+
   // ------------------------------------------------------------------ actions
 
   async function run(step: StepId, fn: () => Promise<Outcome & { block?: bigint }>) {
@@ -352,7 +367,7 @@ export function TryDesk({ book: BOOK, kemi: KEMI }: { book: Address; kemi: Addre
       const refusal = refusalOf(s.refusal, { nameOf, candidate: LOOK });
       return {
         status: "refused",
-        message: `${refusal?.message ?? "Refused."} The check runs inside the contract, so no wallet, app or agent can skip it. Saving the copy to the book is refused the same way.`,
+        message: `${refusal?.message ?? "Refused."} The check runs inside the contract, so every payment through Second Look gets it, from this page, another app or an agent's key. Saving the copy to the book is refused the same way.`,
         txs: [{ label: "Pay the pasted address", hash: s.hash, failed: true }],
         stamp: refusal?.code,
         block: s.block,
@@ -419,7 +434,12 @@ export function TryDesk({ book: BOOK, kemi: KEMI }: { book: Address; kemi: Addre
     run("revoke", async () => {
       if (!account || !agent?.address) throw new Error("No agent key to revoke.");
       const s = await sendCall(account, { address: BOOK, abi: secondLookAbi, functionName: "revokeAgent", args: [agent.address] });
-      return { status: "done", message: "Revoked. The key can't move anything now.", txs: [{ label: "Revoke", hash: s.hash }], block: s.block };
+      return {
+        status: "done",
+        message: "Revoked. The key can't move anything now. What's left of the approval stays with the book, where only your own payments can use it; set it to 0 from any wallet if you like.",
+        txs: [{ label: "Revoke", hash: s.hash }],
+        block: s.block,
+      };
     });
 
   function startOver() {
@@ -542,6 +562,12 @@ Thanks, Kemi`;
           </div>
           <Result outcome={outcomes.poison} />
           {poisoned ? (
+            <div className="narrow-only">
+              <span className="label">Your wallet&apos;s history, newest first</span>
+              <History lines={history.slice(0, 3)} owner={owner} kemi={KEMI} look={LOOK} tagged={sawRefusal} />
+            </div>
+          ) : null}
+          {poisoned ? (
             <div className="compare" aria-label="Kemi's address and the look-alike, compared">
               <div className="compare-row">
                 <Rosette address={KEMI} size={44} ink="back" />
@@ -568,6 +594,32 @@ Thanks, Kemi`;
             Next month you copy Kemi&apos;s address from the top of your history and paste it into the send screen, like most people do.
             Paying through Second Look, the address is looked up in your book before anything moves.
           </p>
+          {poisoned ? (
+            <div className="send-sheet" aria-label="What a wallet's send screen could show">
+              <span className="label">Send tUSD8 to · pasted from your history</span>
+              <AddressText address={LOOK} />
+              {pasteCheck ? (
+                <p className={pasteCheck.verdict === "lookAlike" ? "send-verdict send-bad" : "send-verdict"}>
+                  {pasteCheck.verdict === "lookAlike" ? (
+                    <>
+                      Look-alike of {nameOf(pasteCheck.id) ?? "a saved payee"} ({shortAddress(pasteCheck.saved)}) in your Second Look book.
+                      Don&apos;t send.
+                    </>
+                  ) : pasteCheck.verdict === "saved" ? (
+                    <>Saved in your book as {nameOf(pasteCheck.id) ?? `#${pasteCheck.id}`}.</>
+                  ) : (
+                    <>Not in your book.</>
+                  )}
+                </p>
+              ) : (
+                <p className="muted">Checking your book…</p>
+              )}
+              <p className="source">
+                That warning is one free read, <code>lookUp(you, address)</code>, made on Aevum just now. Any wallet could show it the moment
+                an address is pasted and still send the way it does today. Paying through Second Look goes further: the contract refuses it.
+              </p>
+            </div>
+          ) : null}
           <div className="slip-actions">
             <Action onClick={payLookAlike} busy={busy === "lookalike"} disabled={Boolean(busy) || state.lookalike !== "ready"}>
               Pay {AMOUNTS.pay} tUSD8 to {shortAddress(LOOK)}
@@ -767,6 +819,7 @@ Thanks, Kemi`;
             <dt>Approved to Second Look</dt>
             <dd>{wallet ? usd(wallet.allowance) : "…"}</dd>
           </dl>
+          {revoked && wallet && wallet.allowance > 0n ? <p className="source">The revoked key can&apos;t spend this. Only payments you make through the book can.</p> : null}
           <button type="button" className="linkish" onClick={startOver} disabled={Boolean(busy)}>
             Start over with a new wallet
           </button>
@@ -816,29 +869,7 @@ Thanks, Kemi`;
             <span className="label">tUSD8</span>
           </div>
           {history.length ? (
-            <ul className="history">
-              {history.map((l) => {
-                const out = same(l.from, owner);
-                const other = out ? l.to : l.from;
-                const isKemi = same(other, KEMI);
-                const isLook = same(other, LOOK);
-                return (
-                  <li key={`${l.hash}:${l.logIndex}`} className={l.value === 0n ? "planted" : undefined}>
-                    <span className="label">{out ? "Sent" : "Got"}</span>
-                    <span>
-                      <AddressText address={other} mode="short" />{" "}
-                      {l.viaBook ? <span className="muted">via the book</span> : null}{" "}
-                      {sawRefusal && isKemi ? <span className="pill pill-ok">Kemi</span> : null}
-                      {sawRefusal && isLook ? <span className="pill pill-seal">look-alike</span> : null}
-                    </span>
-                    <span className="amount">
-                      {out ? "−" : "+"}
-                      {usd(l.value)}
-                    </span>
-                  </li>
-                );
-              })}
-            </ul>
+            <History lines={history} owner={owner} kemi={KEMI} look={LOOK} tagged={sawRefusal} />
           ) : (
             <p className="muted">No tUSD8 has moved yet.</p>
           )}
@@ -919,12 +950,39 @@ function Action({
   );
 }
 
+/** tUSD8 lines the way a wallet lists them: only the ends of each address, until Second Look has told them apart. */
+function History({ lines, owner, kemi, look, tagged }: { lines: Line[]; owner: Address; kemi: Address; look: Address; tagged: boolean }) {
+  return (
+    <ul className="history">
+      {lines.map((l) => {
+        const out = same(l.from, owner);
+        const other = out ? l.to : l.from;
+        return (
+          <li key={`${l.hash}:${l.logIndex}`} className={l.value === 0n ? "planted" : undefined}>
+            <span className="label">{out ? "Sent" : "Got"}</span>
+            <span>
+              <AddressText address={other} mode="short" />{" "}
+              {l.viaBook ? <span className="muted">via the book</span> : null}{" "}
+              {tagged && same(other, kemi) ? <span className="pill pill-ok">Kemi</span> : null}
+              {tagged && same(other, look) ? <span className="pill pill-seal">look-alike</span> : null}
+            </span>
+            <span className="amount">
+              {out ? "−" : "+"}
+              {usd(l.value)}
+            </span>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 function Result({ outcome }: { outcome?: Outcome }) {
   if (!outcome) return null;
   if (outcome.status === "busy") {
     return (
       <p className="result" role="status">
-        Working on Aevum… <span className="muted">a block lands every second or so.</span>
+        Working on Aevum… <span className="muted">usually 5 to 20 seconds.</span>
       </p>
     );
   }

@@ -153,7 +153,8 @@ const MAX_LOOKBACK = 20_000n; // about five and a half hours of Aevum blocks
  * tUSD8 transfers from and to `owner` in blocks (from, to], newest first. This is the same list a
  * wallet's history shows, including lines the owner never sent. A gasless payment moves the money
  * through the book (you → book → payee), so it is shown the way a wallet that decodes it would: as a
- * payment to each payee, marked as via the book.
+ * payment to each payee. Every payment the book made (a Paid event in the same transaction) is
+ * marked as via the book, whichever way the money moved.
  */
 export async function readHistory(owner: Address, book: Address, from: bigint, to: bigint): Promise<Line[]> {
   const start = to - from > MAX_LOOKBACK ? to - MAX_LOOKBACK : from + 1n;
@@ -175,6 +176,7 @@ export async function readHistory(owner: Address, book: Address, from: bigint, t
         }
         continue;
       }
+      const viaBook = paid.some((p) => p.transactionHash === log.transactionHash && (p.args.account as Address).toLowerCase() === to.toLowerCase());
       out.push({
         hash: log.transactionHash,
         block: log.blockNumber,
@@ -182,6 +184,7 @@ export async function readHistory(owner: Address, book: Address, from: bigint, t
         from: log.args.from as Address,
         to,
         value: log.args.value as bigint,
+        ...(viaBook ? { viaBook } : {}),
       });
     }
   }

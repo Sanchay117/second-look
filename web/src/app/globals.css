@@ -821,6 +821,41 @@ code,
   background: var(--seal-wash);
 }
 
+/* A wallet's send screen, with Second Look's read on the pasted address. */
+.send-sheet {
+  margin: 14px 0 6px;
+  padding: 14px 16px;
+  border: 1px solid var(--rule-strong);
+  border-radius: 10px;
+  background: var(--rag-deep);
+  display: grid;
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
+
+.send-verdict {
+  margin: 4px 0 0;
+  padding: 8px 12px;
+  border-left: 4px solid var(--back);
+  background: var(--back-wash);
+  font-weight: 600;
+}
+
+.send-bad {
+  border-left-color: var(--seal);
+  background: var(--seal-wash);
+  color: var(--seal);
+}
+
+.send-sheet .source {
+  margin: 0;
+}
+
+/* Shown only where the wallet panels drop below the steps. */
+.narrow-only {
+  display: none;
+}
+
 .result-error {
   border-color: rgb(177 42 52 / 0.45);
 }
@@ -1246,6 +1281,11 @@ details summary {
 /* ---------------------------------------------------------------- small screens */
 
 @media (max-width: 900px) {
+  .narrow-only {
+    display: grid;
+    gap: 6px;
+    margin-top: 14px;
+  }
   .hero-grid,
   .section-grid,
   .desk,
